@@ -1,0 +1,56 @@
+{
+  "_about": "The client's look, as numbers. Built during the brand style step; change it any time (then rebuild the brand page). Anything left out uses these defaults.",
+  "language": "en",
+  "whisper": { "fast": "small", "accurate": "medium" },
+  "colors": {
+    "accent": "#FBBD0D",
+    "accent2": "#FD1F4A",
+    "text": "#FFFFFF",
+    "on_accent": "#111111",
+    "good": "#22C55E",
+    "box_bg": "linear-gradient(180deg, #2c2c2e 0%, #111112 48%, #000 100%)",
+    "box_border": "rgba(255,255,255,.94)"
+  },
+  "fonts": {
+    "title": { "family": "Anton", "file": "Anton-Regular.ttf", "weight_range": "400" },
+    "body": { "family": "Inter", "file": "Inter.ttf", "weight_range": "100 900" },
+    "caption": { "family": "Inter", "file": "Inter.ttf", "weight_range": "100 900" }
+  },
+  "captions": {
+    "on": true,
+    "y": 1400,
+    "size": 58,
+    "weight": 800,
+    "max_words": 3,
+    "max_chars": 18,
+    "uppercase": false,
+    "stroke": 0,
+    "shadow": true,
+    "box": false,
+    "anim": "fade",
+    "highlight": []
+  },
+  "title": { "style": "box", "sizes": [64, 48, 34], "reveal": "words", "uppercase": true, "radius": 16, "border": 3 },
+  "cards": { "radius": 14 },
+  "layout": { "top": 240, "center": 860, "chest": 1170, "caption_y": 1400 },
+  "safe_zone": { "x0": 60, "x1": 960, "y0": 210, "y1": 1520 },
+  "framing": { "zoom": 1.0, "zoom_x": 0.5, "zoom_y": 0.35 },
+  "grade": { "lut": null, "filters": "" },
+  "voice": { "cleanup": false, "denoise": 10, "level": "none", "target_lufs": -16 },
+  "editing": { "max_pause": 0.35, "overlap_ms": 80 },
+  "music": { "peak_db": -20, "fade_out": 0.6 },
+  "sfx_peak_db": -14,
+  "sfx_defaults": {
+    "title": "whoosh",
+    "label": "pop",
+    "image": "pop",
+    "video": "pop",
+    "badge": "pop",
+    "list_item": "click",
+    "stat": "pop",
+    "strike": "swipe",
+    "fullscreen": null
+  },
+  "final": { "target_lufs": -14, "true_peak_db": -3 },
+  "storage": { "warn_below_gb": 20 }
+}

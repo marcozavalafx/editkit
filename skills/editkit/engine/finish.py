@@ -1,0 +1,212 @@
+"""Finish a version: base + graphics layer + sound effects + music -> the full-quality video and a phone preview in
+Studio/Exported, then the checks (loudness, a contact sheet of key moments with the Instagram safe zone)."""
+import glob
+import json
+import os
+import re
+
+import ekcore as ek
+import gfx as G
+import render as R
+
+
+# ============================================================================================== music
+def music(vdir, edit, style, tl, F, total):
+    m = edit.get("music")
+    if not m:
+        return None
+    import numpy as np
+    md = dict(style["music"])
+    md.update(m if isinstance(m, dict) else {"file": m})
+    src = ek.resolve_media(md["file"], vdir)
+    if not os.path.exists(src):
+        alt = os.path.join(ek.brand_dir(), "music", md["file"])
+        src = alt if os.path.exists(alt) else src
+    if not os.path.exists(src):
+        raise ek.EKError(f"Music file not found: {md['file']}")
+    key = R.key_of({"m": md, "src": [src, os.path.getsize(src)], "t": float(total),
+                    "clips": [[float(i["o0"]), float(i["o1"])] for i in tl if i["seg"].get("type", "take") != "take"]})
+    out = ek.work(vdir, f"music_{key}.wav")
+    if os.path.exists(out):
+        return out
+    SR = ek.SR
+    x = ek.load_audio(src, SR, channels=2)
+    n = int(round(float(total) * SR))
+    start = int(float(md.get("start", 0)) * SR)
+    seg = x[start:start + n].copy()
+    while len(seg) < n:  # loop a short track
+        seg = np.concatenate([seg, x[:n - len(seg)]])
+    # even out quiet and loud parts so the bed sits at one level under the voice
+    w = SR // 2
+    rms = np.array([np.sqrt(np.mean(seg[i:i + 2 * w] ** 2) + 1e-12) for i in range(0, n, w)])
+    gdb = np.clip(20 * np.log10(np.median(rms) / rms), -6, 4)
+    gdb = np.convolve(np.pad(gdb, 3, mode="edge"), np.ones(7) / 7, mode="valid")
+    g = np.interp(np.arange(n), np.arange(len(gdb)) * w + w, 10 ** (gdb / 20)).astype(np.float32)
+    edge = int(0.015 * SR)
+    g[:edge] *= np.linspace(0, 1, edge)
+    ramp = int(0.12 * SR)
+    silent = [(float(i["o0"]), float(i["o1"])) for i in tl
+              if i["seg"].get("type", "take") != "take" and i["seg"].get("audio", True)]
+    for a, b in md.get("silent", []):
+        silent.append((ek.cue(a, vdir, tl=tl, edit=edit), ek.cue(b, vdir, tl=tl, edit=edit)))
+    for a, b in silent:
+        ia, ib = max(int((a - 0.02) * SR), 0), min(int((b - 0.02) * SR), n)
+        g[ia:ib] = 0
+        g[ib:ib + ramp] *= np.linspace(0, 1, len(g[ib:ib + ramp]))
+    fade = int(float(md.get("fade_out", 0.6)) * SR)
+    if md.get("fade_out", 0.6):
+        g[-fade:] *= np.linspace(1, 0, fade)
+    y = seg * g[:, None]
+    pk = np.abs(y).max()
+    if pk > 0:
+        y *= 10 ** (float(md["peak_db"]) / 20) / pk
+    ek.run([ek.tool("ffmpeg"), "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-", "-c:a", "pcm_s16le", out],
+           input=y.astype(np.float32).tobytes())
+    ek.say(f"music bed ready (peak {md['peak_db']} dB, silent under {len(silent)} clip(s))")
+    return out
+
+
+# ============================================================================================== sound effects
+def sound_lib():
+    p = os.path.join(ek.brand_dir(), "sounds", "sounds.json")
+    return json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {}
+
+
+# ============================================================================================== naming
+def next_version(title):
+    pat = re.compile(re.escape(title) + r" v(\d+)\.mp4$", re.I)
+    nums = [int(m.group(1)) for f in os.listdir(ek.exported_dir()) if (m := pat.match(f))]
+    return max(nums, default=0) + 1
+
+
+def preview(master, out):
+    """Phone preview under 10 MB (it has to reach a phone through the chat)."""
+    rate = 720
+    for _ in range(4):
+        ek.ffmpeg("-i", master, "-vf", "scale=720:1280:flags=lanczos", "-c:v", "libx264", "-preset", "medium", "-crf", "26",
+                  "-maxrate", f"{rate}k", "-bufsize", f"{2 * rate}k", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "112k",
+                  "-movflags", "+faststart", out)
+        if os.path.getsize(out) < 9.6 * 1024 * 1024:
+            return out
+        rate = int(rate * 0.75)
+    return out
+
+
+def sheet(video, times, out, safe=None, cols=5):
+    """Contact sheet: one frame per time, the Instagram safe zone shaded red."""
+    times = [t for t in times if t is not None][:15] or [0.5]
+    tmpdir = os.path.join(os.path.dirname(out), "_frames")
+    os.makedirs(tmpdir, exist_ok=True)
+    for old in glob.glob(os.path.join(tmpdir, "*.jpg")):
+        os.remove(old)
+    sz = safe or ek.load_style()["safe_zone"]
+    shade = []
+    if sz:
+        shade = [f"drawbox=x=0:y=0:w=1080:h={sz['y0']}:color=red@0.12:t=fill",
+                 f"drawbox=x=0:y={sz['y1']}:w=1080:h={1920 - sz['y1']}:color=red@0.12:t=fill",
+                 f"drawbox=x=0:y={sz['y0']}:w={sz['x0']}:h={sz['y1'] - sz['y0']}:color=red@0.12:t=fill",
+                 f"drawbox=x={sz['x1']}:y={sz['y0']}:w={1080 - sz['x1']}:h={sz['y1'] - sz['y0']}:color=red@0.12:t=fill",
+                 f"drawbox=x={sz['x0']}:y={sz['y0']}:w={sz['x1'] - sz['x0']}:h={sz['y1'] - sz['y0']}:color=red@0.8:t=3"]
+    font = os.path.join(ek.EK_HOME, "fonts", "Inter.ttf")
+    ff = f"fontfile={R.esc(font)}:" if os.path.exists(font) else ""
+    for k, t in enumerate(times):
+        vf = ",".join(["scale=1080:1920"] + shade + ["scale=270:480",
+                       f"drawtext={ff}text='{t:.2f}s':x=8:y=8:fontsize=20:fontcolor=white:box=1:boxcolor=black@0.6"])
+        r = ek.ffmpeg("-ss", f"{t:.3f}", "-i", video, "-frames:v", "1", "-vf", vf, os.path.join(tmpdir, f"f{k:02d}.jpg"), check=False)
+        if r.returncode != 0:  # drawtext needs a font; fall back without the time stamp
+            vf = ",".join(["scale=1080:1920"] + shade + ["scale=270:480"])
+            ek.ffmpeg("-ss", f"{t:.3f}", "-i", video, "-frames:v", "1", "-vf", vf, os.path.join(tmpdir, f"f{k:02d}.jpg"))
+    n = len(times)
+    rows = (n + cols - 1) // cols
+    c = min(cols, n)
+    ek.ffmpeg("-framerate", "1", "-i", os.path.join(tmpdir, "f%02d.jpg"), "-vf", f"tile={c}x{rows}:padding=6:color=white",
+              "-frames:v", "1", out)
+    return out
+
+
+# ============================================================================================== finish
+def finish(vdir, note=None):
+    edit = ek.load_edit(vdir)
+    style = ek.load_style()
+    tl, F, total = ek.timeline(edit, vdir)
+    vid, wav = R.base(vdir)
+    gmov = G.render(vdir)
+    mus = music(vdir, edit, style, tl, F, total)
+    cues = json.load(open(ek.work(vdir, "sfx_cues.json"))) if os.path.exists(ek.work(vdir, "sfx_cues.json")) else []
+    lib = sound_lib()
+    title = ek.slug(edit.get("title") or os.path.basename(vdir))
+    N = next_version(title)
+    master = os.path.join(ek.exported_dir(), f"{title} v{N}.mp4")
+    prev = os.path.join(ek.exported_dir(), f"{title} v{N} (phone preview).mp4")
+    args = ["-i", vid, "-i", wav]
+    nxt = 2
+    chains = []
+    if gmov:
+        args += ["-i", gmov]
+        chains.append(f"[{nxt}:v]format=yuva444p10le,setpts=PTS-STARTPTS[g]")
+        chains.append("[0:v][g]overlay=0:0:format=auto:eof_action=pass,format=yuv420p[v]")
+        nxt += 1
+    else:
+        chains.append("[0:v]format=yuv420p[v]")
+    mix = ["[1:a]"]
+    if mus:
+        args += ["-i", mus]
+        chains.append(f"[{nxt}:a]aformat=sample_rates={ek.SR}:channel_layouts=stereo[mus]")
+        mix.append("[mus]")
+        nxt += 1
+    missing = set()
+    files = {}
+    for k, c in enumerate(cues):
+        s = lib.get(c["name"])
+        if not s or not os.path.exists(os.path.join(ek.brand_dir(), "sounds", s["file"])):
+            missing.add(c["name"])
+            continue
+        p = os.path.join(ek.brand_dir(), "sounds", s["file"])
+        if p not in files:
+            files[p] = nxt
+            args += ["-i", p]
+            nxt += 1
+        lead = 0.0 if c.get("align") == "start" or s.get("align") == "start" else min(float(s.get("hit", 0.0)), 0.35)
+        ms = int(round(max(c["t"] - lead + s.get("offset", 0.0), 0) * 1000))
+        gain = float(s.get("target_peak_db", style["sfx_peak_db"])) - float(s.get("peak_db", -1.0)) + float(c.get("gain_db", 0))
+        chains.append(f"[{files[p]}:a]aformat=sample_rates={ek.SR}:channel_layouts=stereo,volume={gain:.2f}dB,adelay={ms}|{ms}[s{k}]")
+        mix.append(f"[s{k}]")
+    tp = float(style["final"]["true_peak_db"])
+    chains.append(f"{''.join(mix)}amix=inputs={len(mix)}:normalize=0:duration=first,aresample=192000,"
+                  f"alimiter=limit={10 ** (tp / 20):.4f}:attack=1:release=40:level=false,aresample={ek.SR}[a]")
+    ek.say(f"mixing version {N}...")
+    ek.ffmpeg(*args, "-filter_complex", ";".join(chains), "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "slow",
+              "-crf", "17", "-profile:v", "high", "-pix_fmt", "yuv420p", "-r", ek.fps_str(F),
+              "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
+              "-c:a", "aac", "-b:a", "320k", "-t", f"{float(total):.4f}", "-movflags", "+faststart", master)
+    preview(master, prev)
+    os.makedirs(os.path.join(vdir, "versions"), exist_ok=True)
+    snap = dict(edit, _exported=master, _note=note, _made=ek.stamp())
+    json.dump(snap, open(os.path.join(vdir, "versions", f"edit_v{N}.json"), "w", encoding="utf-8"), indent=2, ensure_ascii=False)
+    # checks
+    I, TP = R.loudness(master)
+    chk = os.path.join(vdir, "checks")
+    os.makedirs(chk, exist_ok=True)
+    times = G.snapshot_times(vdir) or [float(total) * k / 6 for k in range(1, 6)]
+    sh = sheet(master, times, os.path.join(chk, f"sheet_v{N}.jpg"))
+    if missing:
+        ek.say(f"WARNING: no sound file for {', '.join(sorted(missing))} (add them with 'ek sound add'); those cues were skipped")
+    ek.say(f"loudness {I:.1f} LUFS, true peak {TP:.1f} dB (target about {style['final']['target_lufs']} LUFS, peak at most {tp} dB)")
+    ek.say(f"CHECK SHEET: {sh}")
+    ek.say(f"PREVIEW: {prev} ({os.path.getsize(prev) / 1048576:.1f} MB)")
+    ek.say(f"MASTER: {master}")
+    return master, prev
+
+
+def frames(vdir, times, version=None):
+    edit = ek.load_edit(vdir)
+    title = ek.slug(edit.get("title") or os.path.basename(vdir))
+    N = version or next_version(title) - 1
+    master = os.path.join(ek.exported_dir(), f"{title} v{N}.mp4")
+    if not os.path.exists(master):
+        raise ek.EKError(f"No exported version {N} of '{title}' yet.")
+    out = os.path.join(vdir, "checks", f"frames_v{N}.jpg")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    tl, _, _ = ek.timeline(edit, vdir)
+    ts = [ek.cue(t, vdir, tl=tl, edit=edit) for t in times]
+    ek.say(f"FRAMES: {sheet(master, ts, out)}")

@@ -1,0 +1,48 @@
+# Setup
+
+One time per computer, about 10-20 minutes (mostly downloads). No admin password. Everything goes into `~/.editkit`
+(the tools) and the Studio folder (the client's work).
+
+## Run it
+
+- **Windows:** `powershell -ExecutionPolicy Bypass -File "<this skill folder>/setup/setup.ps1"`
+- **Mac:** `sh "<this skill folder>/setup/setup.sh"`
+
+Options: `-Studio "<path>"` / `--studio "<path>"` puts the Studio folder somewhere else (default: `EditKit Studio` in
+the home folder). Pick a drive with space (each video keeps 1-5 GB of working files), and avoid a folder that syncs to
+the cloud (OneDrive / iCloud Documents): big video files would upload all day.
+
+Run it in the background with a log (it takes a while) and tell the client in plain words what it's doing:
+reading certificates, installing Python, the transcription tools, ffmpeg, Node.js, HyperFrames, fonts, then the
+transcription models (about 2 GB). It ends with `ek doctor`, which prints one line per item and READY.
+
+If a line says MISSING, do what it says and run the setup again; it only fetches what's missing.
+
+## What it installs and why
+
+| Tool | Purpose |
+|---|---|
+| uv + Python 3.11 (`~/.editkit/venv`) | runs the engine |
+| faster-whisper + models small.en / medium.en | transcription with a time on every word (fast model to find takes and for reference reels, accurate model for final word times) |
+| yt-dlp | downloads linked reels to study them (Instagram, TikTok, YouTube) |
+| ffmpeg + ffprobe | cutting, framing, grade, voice cleanup, mixing, export |
+| Node.js + HyperFrames (pinned version) + GSAP | renders captions and graphics as a transparent layer |
+| Anton + Inter fonts (free, SIL Open Font License) | default title and caption fonts |
+
+HyperFrames is pinned (`HF_VERSION` in the setup script) so every video renders the same; update it only after testing
+a new version on an old project. HyperFrames also downloads its own headless Chrome the first time it renders.
+
+## Antivirus that inspects HTTPS (Norton, Avast, some company laptops)
+
+Downloads fail with certificate errors when antivirus intercepts secure connections. The setup handles it: it combines
+the computer's own trusted certificates with the standard list into `~/.editkit/ca-bundle.pem`, and the engine passes it
+to every tool. If downloads still fail, run the setup again (it re-reads the certificates).
+
+## After the setup
+
+- No style yet: build it (`docs/STYLE.md`). Don't ask for footage before the brand page is approved.
+- Claude in Chrome (optional): lets you read script comments and open reels that need the client's sign-in.
+
+## Updating
+
+When the plugin updates, run the setup again: it keeps the Studio folder and the style, and only changes tools.
