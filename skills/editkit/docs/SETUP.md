@@ -12,6 +12,10 @@ Options: `-Studio "<path>"` / `--studio "<path>"` puts the Studio folder somewhe
 the home folder). Pick a drive with space (each video keeps 1-5 GB of working files), and avoid a folder that syncs to
 the cloud (OneDrive / iCloud Documents): big video files would upload all day.
 
+**Running it again (after an update):** if `~/.editkit/config.json` already names a Studio folder that exists, run
+setup without `-Studio` / `--studio`: it keeps that folder, with the client's style, brand page, rules and videos.
+Passing a path moves EditKit to that folder, and an empty one would ask the client to build their style again.
+
 Run it in the background with a log (it takes a while) and tell the client in plain words what it's doing:
 reading certificates, installing Python, the transcription tools, ffmpeg, Node.js, HyperFrames, fonts, then the
 transcription models (about 2 GB). It ends with `ek doctor`, which prints one line per item and READY.
