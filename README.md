@@ -15,21 +15,20 @@ phone.
 
 ## Step 1: Add EditKit to Claude
 
-1. Open the Claude desktop app and click the **Code** tab.
-2. Pick a folder for the session (any folder is fine, for example your Documents).
-3. In the message box, type this and press Enter:
-   ```
-   /plugin marketplace add marcozavalafx/editkit
-   ```
-   A window opens with that filled in: click **Add**.
-4. Then type this and press Enter:
-   ```
-   /plugin install editkit@editkit
-   ```
-5. Quit the Claude app completely and open it again.
+You don't download anything yourself: Claude does it.
+
+1. Open the Claude desktop app and go to **Settings → Plugins** (or type `/plugin` in the Code tab's message box).
+2. Click **Add** (top right), then **Add marketplace**.
+3. Choose **Add from a repository**.
+4. In the **URL** box, type `marcozavalafx/editkit`, click **Use "marcozavalafx/editkit"** just below it, and confirm.
+5. EditKit now shows up in your plugins: click **Install**.
+6. Quit the Claude app completely and open it again.
 
 On a Mac, if a window asks to install "command line developer tools" (Claude needs them to download EditKit), click
-**Install**, wait for it to finish, then type the command again.
+**Install**, wait for it to finish, then add EditKit again.
+
+**Using Claude in a terminal (`claude`)?** Type `/plugin marketplace add marcozavalafx/editkit`, then
+`/plugin install editkit@editkit`.
 
 To check it worked: Settings → Plugins → search "EditKit". It shows the version you have.
 
@@ -87,7 +86,6 @@ version you have: Settings → Plugins → EditKit.
 
 - **The "Add marketplace" window won't take it:** ask Claude to "add the EditKit marketplace (marcozavalafx/editkit)
   to my Claude settings". It adds it to `~/.claude/settings.json`. Restart the app.
-- **Using Claude in a terminal (`claude`) instead of the app:** the same `/plugin` commands work there.
 - **Setup prints MISSING:** Claude does the fix it prints and runs setup again. If it gets stuck, send it a screenshot.
 
 ## Your Studio folder
