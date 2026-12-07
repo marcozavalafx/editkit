@@ -137,4 +137,5 @@ EOF
 printf '#!/bin/sh\nexec "%s" "%s/ek.py" "$@"\n' "$PY" "$ENGINE" > "$EK/ek"
 chmod +x "$EK/ek"
 "$PY" "$ENGINE/ek.py" studio "$STUDIO"
+"$PY" "$ENGINE/ek.py" autoupdate
 "$PY" "$ENGINE/ek.py" doctor

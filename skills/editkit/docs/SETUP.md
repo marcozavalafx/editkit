@@ -49,4 +49,7 @@ to every tool. If downloads still fail, run the setup again (it re-reads the cer
 
 ## Updating
 
-When the plugin updates, run the setup again: it keeps the Studio folder and the style, and only changes tools.
+Setup also turns on Claude's auto-update for EditKit (`ek autoupdate`: `"autoUpdate": true` on the `editkit` entry of
+`extraKnownMarketplaces` in `~/.claude/settings.json`, a backup saved next to it first). New versions then download in
+the background and load the next time the app opens. When the plugin has updated, run the setup again (SKILL.md checks
+this at the start of a session): it keeps the Studio folder and the style, and only changes tools.

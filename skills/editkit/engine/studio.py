@@ -303,3 +303,43 @@ def doctor():
         line(False, "Studio folder", str(e))
     ek.say("READY" if ok else "NOT READY")
     return ok
+
+
+REPO = "marcozavalafx/editkit"
+
+
+def autoupdate():
+    """Turn on Claude's auto-update for the EditKit marketplace (what the Marketplaces tab toggle does).
+    Claude then downloads new EditKit versions in the background; they load the next time the app opens."""
+    cdir = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(ek.HOME, ".claude")
+    done = False
+    # 1. the user's Claude settings (documented: extraKnownMarketplaces.<name>.autoUpdate)
+    sp = os.path.join(cdir, "settings.json")
+    try:
+        s = json.load(open(sp, encoding="utf-8")) if os.path.exists(sp) else {}
+        m = s.setdefault("extraKnownMarketplaces", {})
+        e = m.setdefault("editkit", {"source": {"source": "github", "repo": REPO}})
+        if e.get("autoUpdate") is not True:
+            if os.path.exists(sp):
+                shutil.copy2(sp, sp + ".before-editkit")
+            e["autoUpdate"] = True
+            os.makedirs(cdir, exist_ok=True)
+            with open(sp, "w", encoding="utf-8") as f:
+                json.dump(s, f, indent=2)
+        done = True
+    except Exception as err:  # never break setup over this
+        ek.say(f"NOTE: couldn't turn on auto-update in Claude's settings ({err}).")
+    # 2. the app's own marketplace list, if EditKit is already in it
+    kp = os.path.join(cdir, "plugins", "known_marketplaces.json")
+    try:
+        if os.path.exists(kp):
+            k = json.load(open(kp, encoding="utf-8"))
+            if "editkit" in k and k["editkit"].get("autoUpdate") is not True:
+                k["editkit"]["autoUpdate"] = True
+                with open(kp, "w", encoding="utf-8") as f:
+                    json.dump(k, f, indent=2)
+    except Exception as err:
+        ek.say(f"NOTE: couldn't turn on auto-update in the plugin list ({err}).")
+    if done:
+        ek.say("OK      auto-update: EditKit updates itself (new versions load the next time Claude opens)")
+    return done

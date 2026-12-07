@@ -76,14 +76,12 @@ When you want something in every video from now on, say **"make that a rule"** (
 
 ## Updating
 
-When there's a new version of EditKit:
+EditKit updates itself. Setup turns on Claude's auto-update for it, so new versions download in the background while
+you use Claude and are ready the next time you open the app. The first time you edit after an update, Claude finishes
+it (about a minute) and tells you which version you're on.
 
-1. In a Code tab, ask Claude: **"update the EditKit marketplace"**. (The app keeps its own copy of the listing and
-   doesn't always refresh it, so it can say you're on the latest version when you aren't.)
-2. Quit the Claude app completely and open it again.
-3. Settings → Plugins → EditKit → **⋯** → **Update**. If it still says it's on the latest version, uninstall it there
-   and type `/plugin install editkit@editkit` again.
-4. Type `/editkit-setup`. It only adds what's new (usually a minute) and keeps your style, rules and videos.
+To update right away instead: Settings → Plugins → EditKit → **⋯** → **Update**, then restart the app. To check which
+version you have: Settings → Plugins → EditKit.
 
 ## If something doesn't work
 

@@ -2,6 +2,7 @@
 
   ek doctor                         check the setup (prints READY)
   ek studio <path>                  create / move the Studio folder
+  ek autoupdate                     turn on Claude's auto-update for EditKit (setup does this)
   ek new "<title>" <video> [<video> ...] [--script file.txt | --script-text "..."]
                                     a new video folder (raw files are read where they are, never copied)
   ek transcribe <video>             transcribe the raw footage
@@ -54,6 +55,7 @@ def main():
     ap = argparse.ArgumentParser(prog="ek", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("doctor")
+    sub.add_parser("autoupdate")
     p = sub.add_parser("studio"); p.add_argument("path")
     p = sub.add_parser("new"); p.add_argument("title"); p.add_argument("sources", nargs="+")
     p.add_argument("--script"); p.add_argument("--script-text"); p.add_argument("--date")
@@ -86,6 +88,9 @@ def main():
     if a.cmd == "doctor":
         import studio
         sys.exit(0 if studio.doctor() else 1)
+    if a.cmd == "autoupdate":
+        import studio
+        return studio.autoupdate()
     if a.cmd == "studio":
         import studio
         return studio.init_studio(a.path)

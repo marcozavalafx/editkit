@@ -161,4 +161,5 @@ $cfg = [ordered]@{
 [IO.File]::WriteAllText((Join-Path $EK "config.json"), ($cfg | ConvertTo-Json -Depth 4))
 [IO.File]::WriteAllText((Join-Path $EK "ek.cmd"), "@echo off`r`n`"$py`" `"$Engine\ek.py`" %*`r`n")
 & $py (Join-Path $Engine "ek.py") studio $Studio
+& $py (Join-Path $Engine "ek.py") autoupdate
 & $py (Join-Path $Engine "ek.py") doctor
