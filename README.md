@@ -28,6 +28,23 @@ settings": it adds `extraKnownMarketplaces` and `enabledPlugins` to `~/.claude/s
 Then type `/editkit-setup`. It installs everything EditKit needs on your computer (10-20 minutes the first time, no
 admin password) and makes your Studio folder.
 
+## Updating
+
+When there's a new version of EditKit:
+
+1. **Refresh the EditKit listing.** The Claude app keeps its own copy of the listing and doesn't always refresh it,
+   so it can say you're on the latest version when you aren't. In a Code tab, ask Claude: "update the EditKit
+   marketplace". It runs `git pull` in `~/.claude/plugins/marketplaces/editkit`.
+   (Terminal: `/plugin marketplace update editkit`.)
+2. **Quit the Claude app completely and reopen it.**
+3. **Update the plugin.** Go to Settings → Plugins, search for EditKit, click **⋯** and choose **Update**. If it
+   still says it's on the latest version, uninstall it there, then type `/plugin install editkit@editkit` in a Code
+   tab message box.
+4. **Type `/editkit-setup`.** It only adds what the new version needs (usually a minute). Your style, brand page,
+   rules and videos are kept.
+
+To check which version you have: Settings → Plugins → EditKit.
+
 ## Use it
 
 | Command | What it does |
