@@ -25,7 +25,8 @@ def music(vdir, edit, style, tl, F, total):
     if not os.path.exists(src):
         raise ek.EKError(f"Music file not found: {md['file']}")
     key = R.key_of({"m": md, "src": [src, os.path.getsize(src)], "t": float(total),
-                    "clips": [[float(i["o0"]), float(i["o1"])] for i in tl if i["seg"].get("type", "take") != "take"]})
+                    "clips": [[float(i["o0"]), float(i["o1"])] for i in tl if i["seg"].get("type", "take") != "take"],
+                    "cards": open(ek.work(vdir, "clip_audio.json")).read() if os.path.exists(ek.work(vdir, "clip_audio.json")) else ""})
     out = ek.work(vdir, f"music_{key}.wav")
     if os.path.exists(out):
         return out
@@ -47,6 +48,8 @@ def music(vdir, edit, style, tl, F, total):
     ramp = int(0.12 * SR)
     silent = [(float(i["o0"]), float(i["o1"])) for i in tl
               if i["seg"].get("type", "take") != "take" and i["seg"].get("audio", True)]
+    cap = ek.work(vdir, "clip_audio.json")
+    silent += [(float(c["at"]), float(c["until"])) for c in (json.load(open(cap)) if os.path.exists(cap) else [])]
     for a, b in md.get("silent", []):
         silent.append((ek.cue(a, vdir, tl=tl, edit=edit), ek.cue(b, vdir, tl=tl, edit=edit)))
     for a, b in silent:
@@ -94,7 +97,7 @@ def preview(master, out):
 
 def sheet(video, times, out, safe=None, cols=5):
     """Contact sheet: one frame per time, the Instagram safe zone shaded red."""
-    times = [t for t in times if t is not None][:15] or [0.5]
+    times = [t for t in times if t is not None][:30] or [0.5]
     tmpdir = os.path.join(os.path.dirname(out), "_frames")
     os.makedirs(tmpdir, exist_ok=True)
     for old in glob.glob(os.path.join(tmpdir, "*.jpg")):
@@ -124,6 +127,44 @@ def sheet(video, times, out, safe=None, cols=5):
     return out
 
 
+# ============================================================================================== checks
+def short_shots(video, F, max_frames=3):
+    """Shots in the finished video that last only 1-3 frames: a frame of the next take, or of the speaker just before
+    a photo covers them. Found from the picture itself, so it catches every cause."""
+    r = ek.run([ek.tool("ffmpeg"), "-hide_banner", "-nostats", "-i", video, "-an", "-vf",
+                "scale=270:480,select='gt(scene,0.2)',metadata=print:file=-", "-f", "null", "-"], capture=True, check=False)
+    ts = [float(m) for m in re.findall(r"pts_time:([\d.]+)", r.stdout or "")]
+    fr = 1 / float(F)
+    out = []
+    for a, b in zip(ts, ts[1:]):
+        n = round((b - a) / fr)
+        if 1 <= n <= max_frames:
+            out.append((a, n))
+    return out
+
+
+def verify_gfx(master, gmov, vdir, total):
+    """Compare the export with the graphics layer at a few moments where graphics are on screen: they must match."""
+    import numpy as np
+    ts = [t for t in G.snapshot_times(vdir) if 0.2 < t < float(total) - 0.2][:6]
+    worst = 0.0
+    for t in ts:
+        g = ek.run([ek.tool("ffmpeg"), "-v", "error", "-ss", f"{t:.3f}", "-i", gmov, "-frames:v", "1", "-vf", "scale=270:480",
+                    "-f", "rawvideo", "-pix_fmt", "rgba", "-"], binary=True, check=False).stdout
+        m = ek.run([ek.tool("ffmpeg"), "-v", "error", "-ss", f"{t:.3f}", "-i", master, "-frames:v", "1", "-vf", "scale=270:480",
+                    "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], binary=True, check=False).stdout
+        if len(g) != 270 * 480 * 4 or len(m) != 270 * 480 * 3:
+            continue
+        g = np.frombuffer(g, np.uint8).reshape(-1, 4).astype(np.float32)
+        m = np.frombuffer(m, np.uint8).reshape(-1, 3).astype(np.float32)
+        solid = g[:, 3] > 245
+        if solid.sum() < 400:
+            continue
+        diff = float(np.abs(g[solid, :3] - m[solid]).mean())
+        worst = max(worst, diff)
+    return worst < 40
+
+
 # ============================================================================================== finish
 def finish(vdir, note=None):
     edit = ek.load_edit(vdir)
@@ -143,7 +184,9 @@ def finish(vdir, note=None):
     chains = []
     if gmov:
         args += ["-i", gmov]
-        chains.append(f"[{nxt}:v]format=yuva444p10le,setpts=PTS-STARTPTS[g]")
+        # no setpts on the layer: with it, the layer's frames were sometimes placed at the wrong times (v1 of a test
+        # edit showed graphics playing about twice as fast); verify_gfx() below checks every export
+        chains.append(f"[{nxt}:v]format=yuva444p10le[g]")
         chains.append("[0:v][g]overlay=0:0:format=auto:eof_action=pass,format=yuv420p[v]")
         nxt += 1
     else:
@@ -153,6 +196,20 @@ def finish(vdir, note=None):
         args += ["-i", mus]
         chains.append(f"[{nxt}:a]aformat=sample_rates={ek.SR}:channel_layouts=stereo[mus]")
         mix.append("[mus]")
+        nxt += 1
+    # video cards that play their own sound, set to the voice's loudness
+    voice_t = float(dict(style["voice"], **edit.get("voice", {}))["target_lufs"])
+    cap = ek.work(vdir, "clip_audio.json")
+    for k, ca in enumerate(json.load(open(cap)) if os.path.exists(cap) else []):
+        d = max(float(ca["until"]) - float(ca["at"]), 0.05)
+        lufs, _ = R.loudness(ca["file"], float(ca["from"]), d)
+        g = (voice_t - lufs if lufs > -60 else 0.0) + float(ca.get("gain_db", 0))
+        ms = int(round(float(ca["at"]) * 1000))
+        args += ["-i", ca["file"]]
+        chains.append(f"[{nxt}:a:0]aformat=sample_rates={ek.SR}:channel_layouts=stereo,atrim=start={float(ca['from']):.4f}:"
+                      f"duration={d:.4f},asetpts=PTS-STARTPTS,volume={g:.2f}dB,afade=t=in:d=0.01,"
+                      f"afade=t=out:st={max(d - 0.012, 0):.4f}:d=0.012,adelay={ms}|{ms}[ca{k}]")
+        mix.append(f"[ca{k}]")
         nxt += 1
     missing = set()
     files = {}
@@ -172,8 +229,9 @@ def finish(vdir, note=None):
         chains.append(f"[{files[p]}:a]aformat=sample_rates={ek.SR}:channel_layouts=stereo,volume={gain:.2f}dB,adelay={ms}|{ms}[s{k}]")
         mix.append(f"[s{k}]")
     tp = float(style["final"]["true_peak_db"])
+    # 0.5 dB of headroom: the AAC encode adds a few tenths on top of the limiter (exports measured -2.7 at a -3 limit)
     chains.append(f"{''.join(mix)}amix=inputs={len(mix)}:normalize=0:duration=first,aresample=192000,"
-                  f"alimiter=limit={10 ** (tp / 20):.4f}:attack=1:release=40:level=false,aresample={ek.SR}[a]")
+                  f"alimiter=limit={10 ** ((tp - 0.5) / 20):.4f}:attack=1:release=40:level=false,aresample={ek.SR}[a]")
     ek.say(f"mixing version {N}...")
     ek.ffmpeg(*args, "-filter_complex", ";".join(chains), "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "slow",
               "-crf", "17", "-profile:v", "high", "-pix_fmt", "yuv420p", "-r", ek.fps_str(F),
@@ -187,8 +245,22 @@ def finish(vdir, note=None):
     I, TP = R.loudness(master)
     chk = os.path.join(vdir, "checks")
     os.makedirs(chk, exist_ok=True)
+    flashes = short_shots(master, F)
     times = G.snapshot_times(vdir) or [float(total) * k / 6 for k in range(1, 6)]
+    times = sorted(set(times + [round(a + 0.01, 2) for a, _ in flashes]))
     sh = sheet(master, times, os.path.join(chk, f"sheet_v{N}.jpg"))
+    gfx_ok = verify_gfx(master, gmov, vdir, total) if gmov else True
+    import audio as A
+    cj = ek.work(vdir, "check.json")
+    stale = not os.path.exists(cj) or json.load(open(cj)).get("hash") != A.seg_hash(edit)
+    for a, n in flashes:
+        ek.say(f"FLASH at {a:.2f}s: a shot only {n} frame(s) long (a frame of something before something else). "
+               f"Look at it on the check sheet; usually a graphic should start on the cut, or a piece is too short.")
+    if not gfx_ok:
+        ek.say("WARNING: GRAPHICS MAY BE OUT OF TIME in this export (they don't match the graphics layer). "
+               "Look at the check sheet closely before sending; re-run 'ek finish'.")
+    if stale:
+        ek.say("NOTE: the cut changed since the last 'ek check'. Run it before sending (it listens to every cut).")
     if missing:
         ek.say(f"WARNING: no sound file for {', '.join(sorted(missing))} (add them with 'ek sound add'); those cues were skipped")
     ek.say(f"loudness {I:.1f} LUFS, true peak {TP:.1f} dB (target about {style['final']['target_lufs']} LUFS, peak at most {tp} dB)")

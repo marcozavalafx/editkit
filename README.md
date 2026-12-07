@@ -1,17 +1,30 @@
 # EditKit
 
 Edit your talking-head videos with Claude, in your own style. Send the raw footage (and your script, if you have one);
-EditKit picks your last good take of every line, cuts with zero silence between lines, cleans up your voice, adds
+EditKit picks your last good take of every line, cuts with zero silence between lines, keeps your voice natural, adds
 captions, graphics, sound effects and music, and gives you a full-quality video plus a preview you can watch on your
 phone.
 
 ## Install
 
-In Claude Code (desktop app or terminal):
+You type these yourself (Claude can't run them for you).
+
+**Claude desktop app:** in the Code tab, type this in the message box and press Enter:
 ```
-/plugin marketplace add <the EditKit folder, or its GitHub repository>
+/plugin marketplace add marcozavalafx/editkit
+```
+A window called "Add marketplace" opens with that filled in: click **Add**. Then type:
+```
 /plugin install editkit@editkit
 ```
+The box only takes a GitHub repository (`owner/name`) or a Git link, not a folder on your computer.
+
+**Terminal (`claude`):** the same two commands. From a folder on your computer instead, put the full path in quotes:
+`/plugin marketplace add "C:\Users\you\Downloads\EditKit"`.
+
+**If the window won't take it:** ask Claude to "add the EditKit marketplace (marcozavalafx/editkit) to my Claude
+settings": it adds `extraKnownMarketplaces` and `enabledPlugins` to `~/.claude/settings.json`. Restart the app.
+
 Then type `/editkit-setup`. It installs everything EditKit needs on your computer (10-20 minutes the first time, no
 admin password) and makes your Studio folder.
 
@@ -39,5 +52,6 @@ Your raw footage is never copied: it stays where you keep it. Every version is k
 ffmpeg, Python (with Whisper for transcription and yt-dlp for links), Node.js and HyperFrames (graphics, pinned to
 one version), and two free fonts (Anton, Inter: SIL Open Font License), all inside `~/.editkit`.
 
-Sound effects come from Pixabay (free, no credit needed) unless you use your own. Music is yours: only tracks you have
-the right to use.
+Sound effects come from Pixabay (free, no credit needed) unless you use your own: a sound library you subscribe to
+(Epidemic Sound, Artlist...) works through its Claude connector when you have one. Music is yours: only tracks you
+have the right to use.

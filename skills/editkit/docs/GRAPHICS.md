@@ -34,14 +34,21 @@ Text markup: `[word]` accent colour, `{word}` second accent colour, `~word~` get
 
 | type | use it for | main fields |
 |---|---|---|
-| `title` | a short headline (bordered box or plain bold) | `lines` (list; a line can be `{"text", "size", "at"}` to reveal later), `style` box/plain, `reveal` words/pop/rise/cut, `pos`, `hide_captions`, `strike_at` |
+| `title` | a short headline (bordered box or plain bold) | `lines` (list; a line can be `{"text", "size", "at"}` to reveal later), `style` box/plain, `reveal` words/pop/rise/cut, `pos` (a named place, or `[x, y]` = its centre anywhere), `hide_captions`, `strike_at` |
 | `label` | a small tag | `text`, `style` pill/glass/plain, `pos` |
-| `image` | a photo or screenshot card | `file`, `w` (px), `h`, `pos`, `frame: "window"`, `label`, `radius`, `in` pop/rise/slide/cut |
-| `video` | a clip card playing muted (an example reel) | `file`, `in` (start in the clip), `w`, `pos`, `play_at`, `badge` (`"1.2M"` or `{"text", "at", "icon": "eye"}`) |
+| `image` | a photo or screenshot card | `file`, `w` (px), `h`, `pos`, `frame: "window"`, `label`, `radius`, `appear` pop/rise/slide/cut |
+| `video` | a clip card (an example reel) | `file`, `from` (start in the clip, s), `w`, `pos`, `play_at`, `sound: true` (plays its own sound, at the voice's level, `gain_db`; music drops out), `freeze_at` (a cue: the clip stops and holds that frame, e.g. when the speaker starts talking), `loop`, `appear`, `badge` (`"1.2M"` or `{"text", "at", "icon": "eye"}`) |
 | `list` | points that appear one by one | `items` (`{"text", "at"}`), `check: true` (a check lands on each), `pos` |
 | `stat` | a big number that counts up | `value` ("$12,400", "87%"), `label`, `count`, `pos` |
-| `fullscreen` | an image or clip over the whole frame while the voice continues | `file`, `in`, `fit` cover/contain |
-| `custom` | anything else (real-app look-alikes, special moments) | `html`, `css`, `js`, `sounds` |
+| `fullscreen` | an image or clip over the whole frame while the voice continues | `file`, `from`, `fit` cover/contain, `loop` |
+| `custom` | anything else (real-app look-alikes, special moments) | `html`, `css`, `js`, `sounds`, `hide_captions`, optional `at`/`until` + `box: [x0, y0, x1, y1]` (so overlaps are checked) |
+
+(Older plans used `"in"` for both the clip start and the appear style; both still work, but use `from` and `appear`.)
+
+**Starting on a cut:** a graphic that should replace or cover the speaker (a full-screen photo, a card the moment a new
+shot starts) starts ON the cut: cue it `#id` / `seg3`, not the first word (the word often starts a few frames after
+the cut, and those frames show as a flash of the speaker). Starts and ends within 3 frames of a cut snap to it
+automatically (`"snap": false` to keep an exact time).
 
 Example:
 ```json
@@ -56,7 +63,7 @@ Example:
 ## Custom pieces
 
 `custom` puts your own HTML into the layer and your own GSAP animation on its timeline `tl`. Write any time as
-`{{w12}}`, `{{w12e+0.2}}`, `{{seg4e}}`: it becomes seconds. Elements need `position: absolute` coordinates in the
+`{{@ryan}}`, `{{@city:e+0.2}}`, `{{#hook2:e}}`: it becomes seconds. Elements need `position: absolute` coordinates in the
 1080x1920 frame and start hidden (`tl.set('#id', {opacity: 0}, 0)`), then appear with
 `tl.fromTo(..., {..., immediateRender: false}, {{w12}})`. Fonts available: the style's fonts by family name. Put
 images in the video's `gfx/assets/` folder and refer to them as `assets/<file>`. Add their sounds with `"sounds":
@@ -64,5 +71,6 @@ images in the video's `gfx/assets/` folder and refer to them as `assets/<file>`.
 
 ## Checking
 
-`ek gfx "<video>" --build-only` builds the layer without rendering (fast; catches mistakes in times and files).
+`ek gfx "<video>" --build-only` builds the layer without rendering (fast; catches mistakes in times and files) and
+prints OVERLAP for two graphics (or a graphic and the captions) in the same place at the same time.
 `ek finish` renders it. Then look at `checks/sheet_vN.jpg` before sending.

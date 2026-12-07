@@ -156,6 +156,15 @@ def font_url(fname, bdir):
     return ""
 
 
+def audio_uri(path, secs=None, start=0.0):
+    """A sound embedded in the page (a small MP3), so it plays wherever the page is opened or sent."""
+    import base64
+    cut = (["-ss", f"{start:.2f}"] if start else []) + (["-t", f"{secs:.1f}"] if secs else [])
+    r = ek.run([ek.tool("ffmpeg"), "-v", "error", *cut, "-i", path, "-vn", "-ac", "2", "-ar", "44100", "-c:a", "libmp3lame",
+                "-b:a", "96k", "-f", "mp3", "-"], binary=True, check=False)
+    return "data:audio/mpeg;base64," + base64.b64encode(r.stdout or b"").decode() if r.returncode == 0 else ""
+
+
 def brand_page(frame_from=None, at=None):
     bdir = ek.brand_dir()
     st = ek.load_style()
@@ -185,9 +194,28 @@ def brand_page(frame_from=None, at=None):
     frame = data_uri(fp, "image/jpeg") if os.path.exists(fp) else ""
     sw = "".join(f'<div class="sw"><i style="background:{v}"></i><span>{k}<br><code>{v}</code></span></div>'
                  for k, v in C.items() if isinstance(v, str) and v.startswith("#"))
-    snd = "".join(f'<div class="snd"><b>{H.escape(k)}</b><audio controls preload="none" src="sounds/{H.escape(v["file"])}"></audio>'
-                  f'<small>{H.escape(str(v.get("source", "")))}</small></div>' for k, v in sounds.items()) or "<p>No sounds yet.</p>"
-    mus = "".join(f"<li>{H.escape(m)}</li>" for m in music) or "<li>No music added (videos go without, or the client picks per video).</li>"
+    snd = "".join(f'<div class="snd"><b>{H.escape(k)}</b><audio controls preload="none" '
+                  f'src="{audio_uri(os.path.join(bdir, "sounds", v["file"]), 6)}"></audio>'
+                  f'<small>{H.escape(str(v.get("source", "")))} · {H.escape(str(v.get("license", "")))}</small></div>'
+                  for k, v in sounds.items() if os.path.exists(os.path.join(bdir, "sounds", v["file"]))) or "<p>No sounds yet.</p>"
+    mus = "".join(f'<div class="snd"><b title="{H.escape(m)}">{H.escape(os.path.splitext(m)[0][:28])}</b><audio controls preload="none" '
+                  f'src="{audio_uri(os.path.join(bdir, "music", m), 30, 20)}"></audio><small>30 s from 0:20</small></div>'
+                  for m in music if os.path.isfile(os.path.join(bdir, "music", m)) and not m.startswith("."))         or "<p>No music added (videos go without, or the client picks per video).</p>"
+    lut_html = ""
+    lut = st["grade"].get("lut")
+    if lut and frame and not isinstance(lut, dict):
+        lp = ek.resolve_media(lut)
+        if os.path.exists(lp):
+            import render as R
+            after = os.path.join(bdir, "frame_lut.jpg")
+            ek.ffmpeg("-i", fp, "-vf", f"format=rgb48le,lut3d={R.esc(lp)},format=yuvj420p", "-frames:v", "1", after, check=False)
+            if os.path.exists(after):
+                when = st["grade"].get("lut_when")
+                lut_html = (f'<h2>Colour (LUT)</h2><p>{H.escape(os.path.basename(lp))}'
+                            f'{" — only on footage from " + H.escape(", ".join(map(str, when.values()))) if when else ""}. '
+                            f'Left: as filmed. Right: with the LUT. (Use a frame from raw footage: a finished reel is already graded.)</p>'
+                            f'<div style="display:flex;gap:14px"><img src="{frame}" style="width:240px;border-radius:12px">'
+                            f'<img src="{data_uri(after, "image/jpeg")}" style="width:240px;border-radius:12px"></div>')
     scale = 0.3
     title_box = (f'<div class="tb {tt["style"]}" style="font-size:{tt["sizes"][0] * scale * 1.6:.0f}px">YOUR <span style="color:{C["accent"]}">TITLE</span></div>')
     cap_tr = "uppercase" if cs.get("uppercase") else "none"
@@ -219,15 +247,17 @@ code {{ background: #0000000d; padding: 1px 5px; border-radius: 4px; }} .rules h
 <div class="zone" style="left:0;top:{sz['y1'] * scale}px;right:0;bottom:0"></div>
 <div class="zone" style="left:{sz['x1'] * scale}px;top:{sz['y0'] * scale}px;right:0;height:{(sz['y1'] - sz['y0']) * scale}px"></div>
 <div class="tbw">{title_box}</div><div class="cap">your captions look <span style="color:{C['accent']}">like this</span></div></div>
-<div><p><b>Captions:</b> {H.escape(st['fonts']['caption']['family'])}, {cs['size']} px, up to {cs['max_words']} words at a time{', in a box' if cs.get('box') else ''}.</p>
-<p><b>Titles:</b> {H.escape(st['fonts']['title']['family'])}, {'bordered box' if tt['style'] == 'box' else 'plain text'}, words reveal {tt['reveal']}.</p>
+<div><p><b>Talking captions</b> (the words as you say them): {H.escape(st['fonts']['caption']['family'])}, {cs['size']} px, up to {cs['max_words']} words at a time{', in a box' if cs.get('box') else ''}.</p>
+<p><b>Titles</b> (the hook at the start, labels, the call to action): {H.escape(st['fonts']['title']['family'])}, {'bordered box' if tt['style'] == 'box' else 'plain text'}, words reveal {tt['reveal']}.</p>
+<p><b>Labels and lists:</b> {H.escape(st['fonts'].get('label', st['fonts']['body'])['family'])}.</p>
 <p><b>Framing:</b> zoom {st['framing']['zoom']}, head placement {st['framing']['zoom_y']} (0 = top of the frame, 1 = bottom).</p>
 <p><b>Grade:</b> {H.escape(str(st['grade'].get('lut') or 'none (no LUT)'))}.</p>
 <p><b>Audio:</b> voice at {st['voice']['target_lufs']} LUFS, music peaks at {st['music']['peak_db']} dB, sound effects peak at {st['sfx_peak_db']} dB, final peak at most {st['final']['true_peak_db']} dB.</p>
 <p>The red areas are covered by Instagram's buttons and caption: nothing important goes there.</p></div></div>
 <h2>Colours</h2>{sw}
 <h2>Sound effects</h2>{snd}
-<h2>Music</h2><ul>{mus}</ul>
+{lut_html}
+<h2>Music</h2>{mus}
 <h2>Style and rules</h2><div class="rules">{md_html(md)}</div>
 </main></body></html>"""
     out = os.path.join(bdir, "Brand page.html")

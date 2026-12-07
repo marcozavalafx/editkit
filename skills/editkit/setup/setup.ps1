@@ -44,7 +44,7 @@ if (-not (Test-Path $uv)) {
   Expand-Archive -Force $zip $uvDir
   Remove-Item $zip
 }
-$env:UV_NATIVE_TLS = "1"
+$env:UV_SYSTEM_CERTS = "1"   # use the computer's certificates (antivirus that inspects HTTPS)
 $env:UV_PYTHON_INSTALL_DIR = Join-Path $EK "python"
 
 # 3. Python environment (Whisper for transcription, yt-dlp for links, numpy)

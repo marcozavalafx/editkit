@@ -1,4 +1,4 @@
-"""Base render: the cut, framed, graded picture plus the cleaned-up voice (and any inserted clip's own sound).
+"""Base render: the cut, framed, graded picture plus the voice (and any inserted clip's own sound).
 
 Each segment is encoded on its own, straight from the raw file (only the parts used are decoded), then the pieces are
 joined without re-encoding. Graphics, sound effects and music are added later by 'ek finish', so changing them never
@@ -54,12 +54,41 @@ def picture_chain(info, seg, style, edit, vdir, fit="cover"):
         chain.append(f"scale={ek.OUT_W}:{ek.OUT_H}:flags=lanczos")
     grade = dict(style.get("grade", {}))
     grade.update(edit.get("grade", {}))
-    lut = edit.get("lut", grade.get("lut")) if seg.get("type", "take") == "take" else seg.get("lut")
+    lut = pick_lut(seg, edit, grade, vdir)
     if lut:
         chain.append(f"format=rgb48le,lut3d={esc(ek.resolve_media(lut, vdir))}")
     if grade.get("filters") and seg.get("type", "take") == "take":
         chain.append(grade["filters"])
     return chain
+
+
+def pick_lut(seg, edit, grade, vdir):
+    """The LUT for one segment. A clip uses only its own "lut". A take uses the edit's "lut" or the style's grade.lut;
+    either can be per source ({"A": "Brand/luts/x.cube", "B": null}). grade.lut_when ({"make": "Sony"}) limits the
+    style's LUT to footage from that camera (read from the file's tags or its sidecar)."""
+    if seg.get("type", "take") != "take":
+        return seg.get("lut")
+    key = seg.get("src", "A")
+    lut = edit["lut"] if "lut" in edit else grade.get("lut")
+    if isinstance(lut, dict):
+        return lut.get(key)
+    when = grade.get("lut_when")
+    if lut and when and "lut" not in edit:
+        cam = camera_of_cached(ek.resolve_media(edit["sources"][key], vdir))
+        if not all(str(v).lower() in cam.get(k, "").lower() for k, v in when.items()):
+            return None
+    return lut
+
+
+_CAM = {}
+
+
+def camera_of_cached(p):
+    if p not in _CAM:
+        _CAM[p] = ek.camera_of(p)
+        when = ", ".join(v for v in _CAM[p].values() if v) or "unknown camera"
+        ek.say(f"  {os.path.basename(p)}: {when}")
+    return _CAM[p]
 
 
 def piece_cmd(item, edit, style, vdir, F, out):
@@ -147,6 +176,14 @@ def src_stamp(edit, vdir):
     return out
 
 
+def voice_stamp(edit, vdir):
+    out = {}
+    for k in edit["sources"]:
+        p = ek.voice_file(edit, k, vdir)
+        out[k] = [p, os.path.getsize(p) if os.path.exists(p) else None]
+    return out
+
+
 def base(vdir, force=False):
     edit = ek.load_edit(vdir)
     style = ek.load_style()
@@ -157,7 +194,7 @@ def base(vdir, force=False):
     voice.update(edit.get("voice", {}))
     bkey = key_of({"seg": edit["segments"], "src": src_stamp(edit, vdir), "F": str(F), "framing": edit.get("framing"),
                    "lut": edit.get("lut"), "grade": [style.get("grade"), edit.get("grade")], "sf": style["framing"],
-                   "voice": voice})
+                   "voice": voice, "delay": edit.get("audio_delay"), "vf": voice_stamp(edit, vdir)})
     vid, wav = ek.work(vdir, f"base_{bkey}.mp4"), ek.work(vdir, f"base_{bkey}.wav")
     meta_p = ek.work(vdir, "base.json")
     if not force and os.path.exists(vid) and os.path.exists(wav):
@@ -228,9 +265,10 @@ def build_audio(edit, style, voice, tl, F, total, vdir, out):
         dur = float(item["n"] / F)
         ns = round(dur * ek.SR)
         if seg.get("type", "take") == "take":
-            src = ek.resolve_media(edit["sources"][seg.get("src", "A")], vdir)
+            key = seg.get("src", "A")
+            src = ek.voice_file(edit, key, vdir)
             j = inp(src)
-            a0 = round(float(item["s0"]) * ek.SR)
+            a0 = round((float(item["s0"]) + ek.audio_delay(edit, key)) * ek.SR)
             a1 = a0 + ns
             mute = ",volume=0" if seg.get("mute") else ""
             tail = round(float(seg.get("tail", 0)) * ek.SR) if not seg.get("mute") else 0

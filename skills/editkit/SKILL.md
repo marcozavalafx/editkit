@@ -1,6 +1,6 @@
 ---
 name: editkit
-description: EditKit edits talking-head videos (Instagram Reels, TikTok, Shorts) on this computer in the client's own style. It cuts the raw footage to the best takes with zero silence between lines, cleans up the voice, adds captions, graphics, sound effects and music, and exports a full-quality video plus a phone preview. The first run builds the client's brand style (brand page they approve). Use when someone wants to set up EditKit, build or change their video style, edit a video or reel, revise an edit ("change this", "make this a rule"), or types /editkit, /editkit-setup, /editkit-style, /editkit-edit or /editkit-rule.
+description: EditKit edits talking-head videos (Instagram Reels, TikTok, Shorts) on this computer in the client's own style. It cuts the raw footage to the best takes with zero silence between lines, keeps the voice natural, adds captions, graphics, sound effects and music, and exports a full-quality video plus a phone preview. The first run builds the client's brand style (brand page they approve). Use when someone wants to set up EditKit, build or change their video style, edit a video or reel, revise an edit ("change this", "make this a rule"), or types /editkit, /editkit-setup, /editkit-style, /editkit-edit or /editkit-rule.
 ---
 
 # EditKit
@@ -26,7 +26,7 @@ they ask. Say what you're doing while long steps run. Never ask them to open a t
   - `docs/STYLE.md`: building the brand style and the brand page; making rules.
   - `docs/EDITING.md`: the edit, step by step, and the edit plan format.
   - `docs/GRAPHICS.md`: graphic components, positions, eye trace, mock-ups.
-  - `docs/SOUND.md`: Pixabay sound effects, music, levels.
+  - `docs/SOUND.md`: voice (an outside enhancer, a late mic), sound effects (Pixabay or a library's connector), music.
   - `docs/RESEARCH.md`: reference reels and examples.
   - `docs/DELIVERY.md`: exports, previews, storage.
 
@@ -39,8 +39,10 @@ they ask. Say what you're doing while long steps run. Never ask them to open a t
 3. **Takes:** use the LAST take of each line; fall back one take at a time if it has a mistake. Cut stutters and restarts.
 4. **The silence rule:** zero silence between lines, not even a frame. The frame after a line is the first sound of the
    next line, with no breath before it. Cut where the waveform tapers off after the last word, just before it reaches the
-   room's silence, so the last word fully finishes. Never trust transcript timing alone (`ek tighten` does this on the
-   audio; `ek gaps` checks it).
+   room's silence, so the last word fully finishes. Never trust transcript timing alone: Whisper's word times can be
+   off by a few tenths, and a word it labels can be part of a different attempt (`ek tighten` cuts on the audio).
+   **Before every delivery run `ek check`**: it flags stray syllables, audible pauses, flashes and hand-placed edges,
+   and writes what is heard across every cut. Read all of it. Hand-placed (`locked`) cuts get no automatic trimming.
 5. **No script? Build the order yourself** from the transcript: hook first, best takes, no repeats, in the order that
    makes the most sense. Tell the client the order you chose.
 6. **Visuals bring clarity.** Every visual is there to emphasize and clarify what is being said at that moment. Ask
@@ -61,6 +63,13 @@ they ask. Say what you're doing while long steps run. Never ask them to open a t
 14. **Keep every version.** Nothing is deleted without asking. When storage runs low, list the specific files and ask.
 15. **"Make this a rule"** (or any correction the client wants every time): add it to `Brand/style.md` under Rules with
     a "Why:", rebuild the brand page, and confirm in one line.
+16. **No single frames.** A shot or a graphic is never on screen for only 1-3 frames (a frame of the next take, or of
+   the speaker just before a photo covers them). Graphics that start within 3 frames of a cut snap to it; `ek finish`
+   lists any FLASH it finds in the export: fix each one before sending.
+17. **Let the client choose takes that need a choice.** When a line has no clean, complete take (restarts, lines run
+   together), show the client the takes (`ek takes --previews`) and let them pick BEFORE the first render.
+18. **Ask when a note could mean two things** ("the caption hook" = the title, the card, or its label?), in one short
+   question with the options. Don't guess and render.
 
 ## What to do when
 

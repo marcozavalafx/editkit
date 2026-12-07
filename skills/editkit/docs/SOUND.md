@@ -15,11 +15,22 @@ Settings in `style.json` `"voice"` (one video can override them with a `"voice"`
 Clips inserted with their own sound are matched to the voice's loudness. A mic recorded on one side only is put on
 both sides automatically.
 
+**An outside voice enhancer** (Adobe Podcast, Descript, Auphonic...), only if the client uses one:
+1. `ek voice export "<video>"` writes the voice of the raw file as a WAV (`--used`: silence where the edit doesn't use
+   it, for enhancers with a length limit). Its timing is the raw file's, so it fits every future cut.
+2. The client's enhancer (in their signed-in browser): upload it, apply their settings, download (WAV if offered; a
+   free MP3 download is compressed).
+3. `ek voice use "<video>" "<downloaded file>"` lines it up with the original (an MP3 starts a few ms late) and every
+   render uses it from then on, through any change to the cut. Uploads may pile up in the client's enhancer account.
+**A late voice** (lips and sound out of sync): `"audio_delay"` in edit.json, `docs/EDITING.md`.
+
 ## Sound effects
 
 - They live in `Brand/sounds/` with `sounds.json` (name, file, where it came from, licence). Pixabay is the main source
-  unless the client uses their own site or folder (theirs come first). See `docs/STYLE.md` for the starter set.
-- Add one: `ek sound add <Pixabay sound page | direct link | file> --name <name>`. It trims silence at the start and
+  unless the client uses their own library or folder (theirs come first; a library with a Claude connector, such as
+  Epidemic Sound, is searched and downloaded through it). See `docs/STYLE.md` for the starter set.
+- Add one: `ek sound add <Pixabay sound page | direct link | file> --name <name> [--source "..."] [--license "..."]`;
+  `ek sound remove <name>` takes one off the list. It trims silence at the start and
   warns about a hidden second hit (`--first-hit` keeps only the first). `ek sound list` shows them all.
 - Each sound is placed so its loudest moment lands on its cue: a pop starts on the frame the card appears, a whoosh
   swells into the moment a title lands. (`"align": "start"` on a cue starts it exactly there instead.)
@@ -33,12 +44,13 @@ both sides automatically.
 ## Music
 
 - Only the client's own tracks or ones they have the right to use (`Brand/music/`, or a path). Never download
-  copyrighted music. No music unless the client wants it (style or per video).
+  copyrighted music. No music unless the client wants it (style or per video). A library with a connector (Epidemic
+  Sound) gives full tracks the same way as sound effects. A famous song they like: see "Music they like" in STYLE.md.
 - `edit.json`: `"music": {"file": "Brand/music/track.mp3", "start": 18.0, "peak_db": -20}`: `start` is where in the
   track to begin (skip a slow intro), `peak_db` defaults to -20 (well under the voice), `fade_out` (0.6 s),
   `silent: [["w40", "w52e"]]` drops it out for a moment (a key line landing).
-- It is levelled so quiet and loud parts of the track sit at one level, drops out under inserted clips that play
-  their own sound, and fades at the end.
+- It is levelled so quiet and loud parts of the track sit at one level, drops out under inserted clips and video
+  cards that play their own sound, and fades at the end.
 
 ## Final mix
 

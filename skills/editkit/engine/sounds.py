@@ -1,6 +1,7 @@
 """Sound effects library in Studio/Brand/sounds (sounds.json lists each sound's name, file and where it came from).
 
-add: a Pixabay sound page, a direct audio link, or a file the client already has. Every new sound is checked once:
+add: a Pixabay sound page, a direct audio link, or a file (the client's own, or one downloaded through a sound
+  library's connector, e.g. Epidemic Sound: pass --source and --license). Every new sound is checked once:
   - silence at the start is trimmed, so the hit lands on the frame its visual moves
   - a hidden second hit (some files hold two) is reported; --first-hit keeps only the first
 """
@@ -79,7 +80,7 @@ def analyse(x, sr):
     return start, peak_db, second, first_end
 
 
-def add(src, name, page=None, first_hit=False, target_peak_db=None, license_note=None):
+def add(src, name, page=None, first_hit=False, target_peak_db=None, license_note=None, source_note=None):
     import numpy as np
     d, p = lib_path()
     name = re.sub(r"[^\w-]", "-", name.strip().lower())
@@ -112,7 +113,7 @@ def add(src, name, page=None, first_hit=False, target_peak_db=None, license_note
     ek.run([ek.tool("ffmpeg"), "-v", "error", "-y", "-f", "f32le", "-ar", str(sr), "-ac", "2", "-i", "-", "-c:a", "pcm_s16le", out],
            input=y.astype(np.float32).tobytes())
     lib = load()
-    lib[name] = {"file": f"{name}.wav", "source": page or source_url or os.path.basename(path),
+    lib[name] = {"file": f"{name}.wav", "source": source_note or page or source_url or os.path.basename(path),
                  "license": license_note or ("Pixabay Content License" if (page or source_url or "").find("pixabay") >= 0 else "client's own"),
                  "peak_db": round(peak, 2), "target_peak_db": target_peak_db if target_peak_db is not None else ek.load_style()["sfx_peak_db"],
                  "duration": round(len(y) / sr, 3), "second_hit": None if (first_hit or not second) else round(second - start, 3),
@@ -130,6 +131,23 @@ def add(src, name, page=None, first_hit=False, target_peak_db=None, license_note
     elif second:
         msg += f" (second hit removed)"
     ek.say(msg)
+
+
+def remove(name):
+    """Take a sound off the list. Its file is moved to Brand/sounds/removed (never deleted)."""
+    import shutil
+    d, p = lib_path()
+    lib = load()
+    key = re.sub(r"[^\w-]", "-", name.strip().lower())
+    if key not in lib:
+        raise ek.EKError(f"No sound called '{name}'. 'ek sound list' shows them.")
+    f = os.path.join(d, lib[key]["file"])
+    if os.path.exists(f):
+        os.makedirs(os.path.join(d, "removed"), exist_ok=True)
+        shutil.move(f, os.path.join(d, "removed", lib[key]["file"]))
+    del lib[key]
+    json.dump(lib, open(p, "w", encoding="utf-8"), indent=1)
+    ek.say(f"removed '{key}' from the sound list (file kept in Brand/sounds/removed)")
 
 
 def listing():

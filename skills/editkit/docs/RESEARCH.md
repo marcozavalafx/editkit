@@ -7,7 +7,8 @@
   it has them, otherwise transcribes it with the fast model (seconds to a minute)
 - saves six frames so you can read the on-screen text (some hooks are only text; some reels are music only): look at
   them and write the on-screen text into the reference's notes
-- keeps the link, transcript, caption and frames (in `Studio/.cache/refs`, plus a note in the video's `refs/` folder);
+- keeps the link, transcript, caption and frames (in `Studio/.cache/refs`, plus a note in the video's `refs/` folder,
+  or in `Brand/references/` during the style step); a file the client sent works too (`ek ref "<file>"`);
   deletes the downloaded video; never processes the same link twice
 - if it prints BLOCKED (private account, a login wall): open the reel in Claude in Chrome, where the client is signed
   in, and read it there; or ask the client for the file
@@ -23,9 +24,10 @@ When a line is clearer with an example (another creator's reel, a famous brand, 
 4. **Performance:** only matters when the line is about results; show numbers (views, revenue) only when they are the proof.
 Reusing an example from an earlier video is fine. Don't force an example where it doesn't help.
 
-To use another creator's reel as a card or clip: download it with `ek ref` first if you need its transcript; for the
-video itself, ask the client to send the file or use yt-dlp directly into the video's `gfx/assets` folder (only the
-part used). Keep clips short.
+To use another creator's reel as a card or clip: `ek clip <link> --video "<video>" [--from 2 --dur 8] --name hook1`
+saves that part into the video's `clips/` folder (works where plain yt-dlp fails on a certificate error). Then use
+`clips/hook1.mp4` as the card's `file`. If it's blocked, ask the client for the file. Download enough to cover the
+whole time the card is on screen.
 
 ## Apify (optional, never required)
 

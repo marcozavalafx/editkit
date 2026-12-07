@@ -75,7 +75,9 @@ def run(args, capture=False, check=True, cwd=None, binary=False, input=None):
     """Run a tool. capture=True returns its output (text, or bytes with binary=True / bytes input)."""
     args = [str(a) for a in args]
     as_bytes = binary or isinstance(input, (bytes, bytearray))
+    # stdin is closed unless we feed it: ffmpeg otherwise reads (and eats) the caller's input, e.g. a loop of commands
     r = subprocess.run(args, env=env(), cwd=cwd, input=input, text=not as_bytes,
+                       stdin=None if input is not None else subprocess.DEVNULL,
                        capture_output=capture or as_bytes, encoding=None if as_bytes else "utf-8",
                        errors=None if as_bytes else "replace")
     if check and r.returncode != 0:
@@ -187,6 +189,8 @@ def video_dir(name):
     """A video's folder: an absolute path, or a folder name inside Studio/Videos (exact, or the newest that contains it)."""
     if os.path.isabs(name) and os.path.isdir(name):
         return name
+    if os.path.isdir(name) and os.path.exists(os.path.join(name, "edit.json")):
+        return os.path.abspath(name)  # "." or a relative path to the video folder
     root = os.path.join(studio(), "Videos")
     exact = os.path.join(root, name)
     if os.path.isdir(exact):
@@ -288,11 +292,39 @@ def edit_words(vdir):
 
 
 CUE_RE = re.compile(r"^\s*(?:(w)(\d+)|(seg)(\d+))(e)?\s*([+-]\s*\d*\.?\d+)?\s*$")
+TEXT_CUE_RE = re.compile(r"^\s*@([\w']+)(?:\.(\d+))?(:e)?\s*([+-]\s*\d*\.?\d+)?\s*$")
+SEG_CUE_RE = re.compile(r"^\s*#([\w-]+)(:e)?\s*([+-]\s*\d*\.?\d+)?\s*$")
+CUE_HELP = ("Use seconds, @word / @two_words (.2 = its 2nd time, :e = where it ends), #segment-id (:e), w12, w12e, "
+            "seg3, seg3e or end, each with an optional +/- offset.")
+
+
+def _tok(w):
+    from speech import norm
+    return norm(w)
+
+
+def find_phrase(words, phrase, nth=1):
+    """(start, end) of the nth time a phrase is said (words joined by _), from words.json."""
+    want = [_tok(t) for t in phrase.split("_") if _tok(t)]
+    toks = [_tok(w["w"]) for w in words]
+    hits = [i for i in range(len(toks) - len(want) + 1) if toks[i:i + len(want)] == want]
+    if len(hits) < nth:
+        said = f"{len(hits)} time(s)" if hits else "not at all"
+        raise EKError(f"'{phrase.replace('_', ' ')}' is said {said} in this edit (looking for time {nth}). "
+                      f"Check work/words.txt (run 'ek words' after changing the cut).")
+    i = hits[nth - 1]
+    return float(words[i]["s"]), float(words[i + len(want) - 1]["e"])
 
 
 def cue(value, vdir, words=None, tl=None, edit=None):
-    """A time in edit seconds from a number, or a cue: w12 = word 12 starts, w12e = it ends, seg3 / seg3e = a
-    segment's start / end, end = the last frame; each with an optional offset like w12+0.1."""
+    """A time in edit seconds from a number, or a cue:
+    @ryan            the first time "ryan" is said (@famous_influencer = a phrase, @ryan.2 = the second time)
+    @ryan:e          where it ends
+    #hook2 / #hook2:e  the start / end of the segment with "id": "hook2"
+    w12 / w12e       word number 12 starts / ends (numbers shift when the cut changes: prefer @word)
+    seg3 / seg3e     segment number 3 starts / ends (shifts when segments are added: prefer #id)
+    end              the last frame
+    each with an optional offset like @ryan+0.1."""
     if value is None:
         return None
     if isinstance(value, (int, float)):
@@ -308,9 +340,24 @@ def cue(value, vdir, words=None, tl=None, edit=None):
         return float(v)
     except ValueError:
         pass
+    m = TEXT_CUE_RE.match(v)
+    if m:
+        words = words if words is not None else edit_words(vdir)
+        a, b = find_phrase(words, m.group(1), int(m.group(2) or 1))
+        off = float(m.group(4).replace(" ", "")) if m.group(4) else 0.0
+        return (b if m.group(3) else a) + off
+    m = SEG_CUE_RE.match(v)
+    if m:
+        if tl is None:
+            tl, _, _ = timeline(edit or load_edit(vdir), vdir)
+        hit = next((it for it in tl if str(it["seg"].get("id", "")) == m.group(1)), None)
+        if not hit:
+            raise EKError(f"No segment has \"id\": \"{m.group(1)}\" (cue '{value}'). Add the id to that segment in edit.json.")
+        off = float(m.group(3).replace(" ", "")) if m.group(3) else 0.0
+        return float(hit["o1"] if m.group(2) else hit["o0"]) + off
     m = CUE_RE.match(v)
     if not m:
-        raise EKError(f"Can't read the time '{value}'. Use seconds, w12, w12e, seg3, seg3e or end (+/- offset).")
+        raise EKError(f"Can't read the time '{value}'. {CUE_HELP}")
     off = float(m.group(6).replace(" ", "")) if m.group(6) else 0.0
     ends = bool(m.group(5))
     if m.group(1):
@@ -323,6 +370,51 @@ def cue(value, vdir, words=None, tl=None, edit=None):
         tl, _, _ = timeline(edit or load_edit(vdir), vdir)
     k = int(m.group(4))
     return float(tl[k]["o1" if ends else "o0"]) + off
+
+
+# ----------------------------------------------------------------------------------------------- sound of a source
+def audio_delay(edit, key):
+    """How late the sound is behind the picture in source `key`, in seconds (a wireless mic is often ~1 frame late).
+    edit.json: "audio_delay": {"A": 0.042}. The engine then reads the sound that much later, so lips and voice match."""
+    return float((edit.get("audio_delay") or {}).get(key, 0.0))
+
+
+def voice_file(edit, key, vdir):
+    """The sound to use for source `key`: a processed copy of it (an enhancer's output, set with 'ek voice use') or the
+    source itself. A processed copy has the source's own timing, so it survives any change to the cut."""
+    p = (edit.get("voice_files") or {}).get(key)
+    if p:
+        rp = resolve_media(p, vdir)
+        if os.path.exists(rp):
+            return rp
+        say(f"  note: processed voice {p} is missing; using the camera's sound for {key}")
+    return resolve_media(edit["sources"][key], vdir)
+
+
+def camera_of(path):
+    """Camera maker and model of a raw file, from its tags or a Sony sidecar (C0001M01.XML next to C0001.MP4)."""
+    out = {"make": "", "model": ""}
+    try:
+        tags = {k.lower(): str(v) for k, v in probe(path)["format"].get("tags", {}).items()}
+    except EKError:
+        tags = {}
+    for k, v in tags.items():
+        if k.endswith("make") and not out["make"]:
+            out["make"] = v
+        if k.endswith("model") and not out["model"]:
+            out["model"] = v
+    stem = os.path.splitext(path)[0]
+    for side in (stem + "M01.XML", stem + "M01.xml"):
+        if os.path.exists(side):
+            txt = open(side, encoding="utf-8", errors="replace").read()
+            mk = re.search(r'manufacturer="([^"]+)"', txt)
+            md = re.search(r'modelName="([^"]+)"', txt)
+            out["make"] = out["make"] or (mk.group(1) if mk else "")
+            out["model"] = out["model"] or (md.group(1) if md else "")
+            break
+    if not out["make"] and "xavc" in " ".join(tags.values()).lower():
+        out["make"] = "Sony"
+    return out
 
 
 def say(*a):

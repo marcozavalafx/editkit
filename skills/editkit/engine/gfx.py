@@ -2,11 +2,11 @@
 as one transparent layer (1080x1920, the edit's own frame rate).
 
 Components (edit.json "graphics" list, each with "type", "at" and usually "until"; times are seconds or cues like
-w12 / w12e / seg3 / seg3e / end, with optional +/- offsets):
+@word / @two_words / #segment-id / w12 / seg3 / end, with optional +/- offsets; see ekcore.cue):
   title       bordered box or plain bold text; lines with [accent] {accent2} ~struck~ words; word-by-word reveal
   label       a small pill / glass / plain tag
   image       a photo or screenshot card (optional window frame, label under it)
-  video       a clip card that plays muted (optional badge, e.g. a views count)
+  video       a clip card (muted, or with its own sound: "sound": true; "freeze_at" holds its frame; optional badge)
   list        items that appear one by one (optional check marks)
   stat        a big number that counts up, with a label
   fullscreen  an image or clip covering the whole frame while you keep talking
@@ -38,6 +38,10 @@ class Ctx:
         self.html, self.js, self.css = [], [], []
         self.sfx = []
         self.no_caps = []          # spans where talking captions are hidden
+        self.boxes = []            # (name, t0, t1, x0, y0, x1, y1): where each graphic sits, to catch overlaps
+        self.cap_spans = []        # (t0, t1) when a caption is on screen
+        self.clip_audio = []       # video cards that play their own sound
+        self.moments = []          # extra times worth a look on the check sheet
         self.gdir = os.path.join(vdir, "gfx")
         self.adir = os.path.join(self.gdir, "assets")
         os.makedirs(self.adir, exist_ok=True)
@@ -60,11 +64,23 @@ class Ctx:
                 return float(item["o1"])
         return self.total
 
+    def snap(self, t, frames=3):
+        """A time within `frames` frames of a cut moves onto the cut: a graphic that starts 2 frames after the picture
+        changes would show those 2 frames of the new shot first (a flash the viewer notices)."""
+        if t is None:
+            return t
+        lim = frames / float(self.F) + 1e-4
+        cuts = [float(it["o0"]) for it in self.tl[1:]]
+        near = min(cuts, key=lambda c: abs(c - t), default=None)
+        return near if near is not None and 0 < abs(near - t) <= lim else t
+
     def span(self, c):
         t0 = self.t(c.get("at"), 0.0)
         t1 = self.t(c.get("until"), None)
         if t1 is None:
             t1 = self.seg_end(t0 + 0.01) if c.get("type") not in ("stat",) else t0 + 2.5
+        if c.get("snap", True):
+            t0, t1 = self.snap(t0), self.snap(t1)
         return t0, max(t1, t0 + 0.2)
 
     # ---- output
@@ -111,11 +127,12 @@ class Ctx:
             self.sfx.append({"name": name, "t": round(t, 4), "gain_db": c.get("sfx_gain_db", 0)})
 
     # ---- media
-    def asset(self, path, w=None, trim=None):
-        """Copy only what the edit uses into the graphics project: images resized, clips trimmed and scaled."""
+    def asset(self, path, w=None, trim=None, hold=0.0, loop=False):
+        """Copy only what the edit uses into the graphics project: images resized, clips trimmed and scaled.
+        hold = seconds to keep showing the last frame (a frozen clip); loop = repeat a clip shorter than needed."""
         src = ek.resolve_media(path, self.vdir)
         info = ek.video_info(src)
-        hkey = hashlib.sha1(f"{src}|{os.path.getsize(src)}|{w}|{trim}".encode()).hexdigest()[:10]
+        hkey = hashlib.sha1(f"{src}|{os.path.getsize(src)}|{w}|{trim}|{hold}|{loop}".encode()).hexdigest()[:10]
         base = re.sub(r"[^\w-]", "", os.path.splitext(os.path.basename(src))[0])[:30]
         if info.get("image") or (info["dur"] < 0.1):
             ext = ".png" if src.lower().endswith((".png", ".webp")) else ".jpg"
@@ -128,11 +145,20 @@ class Ctx:
         if not os.path.exists(out):
             a, d = trim or (0.0, min(info["dur"], 60))
             sw = min(1080, int((w or 540) * 2)) // 2 * 2
-            ek.ffmpeg("-ss", f"{a:.3f}", "-i", src, "-t", f"{d + 0.4:.3f}", "-vf", f"scale={sw}:-2,fps=30", "-an",
+            vf = f"scale={sw}:-2,fps=30"
+            if hold:
+                vf += f",tpad=stop_mode=clone:stop_duration={hold + 0.4:.3f}"
+            # with a hold, the clip itself stops after d seconds (input side) and its last frame is repeated
+            inp = ["-t", f"{d:.3f}"] if hold else []
+            ek.ffmpeg(*(["-stream_loop", "-1"] if loop else []), "-ss", f"{a:.3f}", *inp, "-i", src,
+                      "-t", f"{d + (hold + 0.4 if hold else 0.4):.3f}", "-vf", vf, "-an",
                       "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-g", "30", "-keyint_min", "30",
                       "-pix_fmt", "yuv420p", "-movflags", "+faststart", out)
             ek.ffmpeg("-i", out, "-frames:v", "1", poster)
         return "assets/" + os.path.basename(out), info, "assets/" + os.path.basename(poster)
+
+    def box(self, name, t0, t1, x0, y0, x1, y1):
+        self.boxes.append((name, t0, t1, x0, y0, x1, y1))
 
     # ---- layout
     def pos(self, c, w=None, h=None):
@@ -183,10 +209,18 @@ def c_title(x, c):
         rows.append(f'<div class="ln" style="font-size:{size}px">{rich(txt)}</div>')
     L = x.style["layout"]
     p = c.get("pos", "top")
-    top = {"top": L["top"], "above_head": L["top"], "center": L["center"] - 80, "chest": L["chest"],
-           "caption": L["caption_y"] - 60}.get(p, L["top"]) if not isinstance(p, (list, tuple)) else p[1]
-    top += c.get("dy", 0)
-    x.add(f'<div class="ctr" style="top:{top}px"><div class="bx {look}" id="{i}">{"".join(rows)}</div></div>')
+    hgt = sum(int((ln.get("size") if isinstance(ln, dict) else None) or sizes[min(k, len(sizes) - 1)]) * 1.12
+              for k, ln in enumerate(lines)) + 26
+    if isinstance(p, (list, tuple)):
+        # [x, y] = the centre of the title, anywhere in the frame
+        x.add(f'<div class="at" style="left:{p[0] + c.get("dx", 0)}px; top:{p[1] + c.get("dy", 0)}px">'
+              f'<div class="bx {look}" id="{i}">{"".join(rows)}</div></div>')
+        x.box(i, t0, t1, p[0] - 420, p[1] - hgt / 2, p[0] + 420, p[1] + hgt / 2)
+    else:
+        top = {"top": L["top"], "above_head": L["top"], "center": L["center"] - 80, "chest": L["chest"],
+               "caption": L["caption_y"] - 60}.get(p, L["top"]) + c.get("dy", 0)
+        x.add(f'<div class="ctr" style="top:{top}px"><div class="bx {look}" id="{i}">{"".join(rows)}</div></div>')
+        x.box(i, t0, t1, 120, top, 960, top + hgt)
     how = c.get("reveal", st["reveal"])
     if how == "words":
         x.appear(f"#{i}", t0, "cut")
@@ -217,7 +251,9 @@ def c_label(x, c):
     look = c.get("style", "pill")
     px, py = x.pos(c, 0, 0) if not isinstance(c.get("pos"), (list, tuple)) else c["pos"]
     x.add(f'<span class="lbl {look}" id="{i}" style="left:{px}px; top:{py}px">{rich(c["text"])}</span>')
-    x.appear(f"#{i}", t0, c.get("in", "pop"))
+    half = len(re.sub(r"[\[\]{}~]", "", c["text"])) * 10 + 22
+    x.box(i, t0, t1, px - half, py, px + half, py + 56)
+    x.appear(f"#{i}", t0, c.get("appear", c.get("in", "pop")))
     x.leave(f"#{i}", t1)
     x.sound(c, "label", t0)
 
@@ -232,13 +268,35 @@ def badge(c):
     return f'<span class="vb {b.get("style", "")}">{icon}<b>{H.escape(b["text"])}</b></span>'
 
 
+def media_from(c):
+    """Where in the clip to start: "from" (seconds). An older plan may use a number in "in" for this."""
+    if "from" in c:
+        return float(c["from"])
+    return float(c["in"]) if isinstance(c.get("in"), (int, float)) else 0.0
+
+
+def appear_how(c, default="pop"):
+    """How it appears: "appear" (pop / rise / slide / cut). An older plan may use a word in "in" for this."""
+    if "appear" in c:
+        return c["appear"]
+    return c["in"] if isinstance(c.get("in"), str) else default
+
+
 def frame_box(x, c, kind):
     i = x.uid(c, kind)
     t0, t1 = x.span(c)
     play = x.t(c.get("play_at"), t0)
     w = int(c.get("w", 300 if kind == "video" else 600))
-    med_in = float(c.get("in", 0.0))
-    rel, info, poster = x.asset(c["file"], w, (med_in, t1 - play + 0.5) if kind == "video" else None)
+    med_in = media_from(c)
+    freeze = x.snap(x.t(c.get("freeze_at"), None)) if kind == "video" else None
+    if freeze is not None and not (play < freeze < t1):
+        freeze = None
+    if kind == "video":
+        play_len = (freeze if freeze is not None else t1) - play
+        hold = (t1 - freeze) if freeze is not None else 0.0
+        rel, info, poster = x.asset(c["file"], w, (med_in, play_len + (0 if hold else 0.5)), hold, bool(c.get("loop")))
+    else:
+        rel, info, poster = x.asset(c["file"], w, None)
     ar = info["h"] / info["w"] if info["w"] else 16 / 9
     h = int(c.get("h", round(w * ar)))
     left, top = x.pos(c, w, h)
@@ -246,15 +304,25 @@ def frame_box(x, c, kind):
     if c.get("frame") == "window":
         chrome = '<div class="wbar"><i></i><i></i><i></i></div>'
     if kind == "video":
+        # the poster is the clip's own first frame (already trimmed), so nothing else shows before it plays
         inner = (f'<img src="{poster}"><video id="{i}_v" src="{rel}" muted playsinline data-start="{x.f(play)}" '
                  f'data-duration="{max(t1 - play, 0.1) + 0.3:.3f}" data-media-start="0"></video>')
+        if c.get("sound"):
+            src = ek.resolve_media(c["file"], x.vdir)
+            if info.get("audio"):
+                x.clip_audio.append({"file": src, "from": med_in, "at": round(play, 4),
+                                     "until": round(freeze if freeze is not None else t1, 4),
+                                     "gain_db": float(c.get("gain_db", 0)), "id": i})
+            else:
+                ek.say(f"  note: {os.path.basename(src)} has no sound to play")
     else:
         inner = f'<img src="{rel}">'
     lab = f'<span class="cap2">{rich(c["label"])}</span>' if c.get("label") else ""
     radius = c.get("radius", x.style["cards"]["radius"])
     x.add(f'<div class="card {"win" if chrome else ""}" id="{i}" style="left:{left}px; top:{top}px; width:{w}px; height:{h}px">'
           f'{chrome}<div class="gin" style="border-radius:{radius}px">{inner}</div>{badge(c)}{lab}</div>')
-    x.appear(f"#{i}", t0, c.get("in", "pop"))
+    x.box(i, t0, t1, left, top, left + w, top + h + (54 if lab else 0))
+    x.appear(f"#{i}", t0, appear_how(c))
     if c.get("badge") and isinstance(c["badge"], dict) and c["badge"].get("at"):
         bt = x.t(c["badge"]["at"])
         x.setv(f"#{i} .vb", 0, "opacity: 0")
@@ -262,6 +330,8 @@ def frame_box(x, c, kind):
         x.sound(c["badge"], "badge", bt)
     x.leave(f"#{i}", t1)
     x.sound(c, kind, t0)
+    if t1 - t0 > 2.5:
+        x.moments.append(t1 - 0.3)
 
 
 def c_image(x, c):
@@ -281,6 +351,7 @@ def c_list(x, c):
     L = x.style["layout"]
     top = x.pos(c, 0, 0)[1] if c.get("pos") else L["top"]
     x.add(f'<div class="ctr" style="top:{top}px"><div class="lst {"chk" if c.get("check") else ""}" id="{i}">{rows}</div></div>')
+    x.box(i, t0, t1, 240, top, 840, top + 44 + 58 * len(items))
     x.appear(f"#{i}", t0, "cut")
     for k, it in enumerate(items):
         at = x.t(it.get("at"), t0 + 0.4 * k) if isinstance(it, dict) else t0 + 0.4 * k
@@ -303,7 +374,8 @@ def c_stat(x, c):
     top = x.pos(c, 0, 0)[1]
     lab = f'<div class="sl">{rich(c["label"])}</div>' if c.get("label") else ""
     x.add(f'<div class="ctr" style="top:{top}px"><div class="stat" id="{i}"><div class="sv"><span id="{i}_n">{H.escape(val)}</span></div>{lab}</div></div>')
-    x.appear(f"#{i}", t0, c.get("in", "pop"))
+    x.box(i, t0, t1, 240, top, 840, top + 210)
+    x.appear(f"#{i}", t0, appear_how(c))
     if m and c.get("count", True):
         pre, num, post = m.groups()
         dec = len(num.split(".")[1]) if "." in num else 0
@@ -319,7 +391,7 @@ def c_stat(x, c):
 def c_fullscreen(x, c):
     i = x.uid(c, "full")
     t0, t1 = x.span(c)
-    rel, info, poster = x.asset(c["file"], 540, (float(c.get("in", 0.0)), t1 - t0 + 0.5))
+    rel, info, poster = x.asset(c["file"], 540, (media_from(c), t1 - t0 + 0.5), 0.0, bool(c.get("loop")))
     fit = c.get("fit", "cover")
     if poster:
         inner = (f'<img src="{poster}" style="object-fit:{fit}"><video src="{rel}" muted playsinline style="object-fit:{fit}" '
@@ -327,7 +399,7 @@ def c_fullscreen(x, c):
     else:
         inner = f'<img src="{rel}" style="object-fit:{fit}">'
     x.add(f'<div class="full" id="{i}">{inner}</div>')
-    x.appear(f"#{i}", t0, c.get("in", "cut"))
+    x.appear(f"#{i}", t0, appear_how(c, "cut"))
     x.leave(f"#{i}", t1)
     x.sound(c, "fullscreen", t0)
     if c.get("hide_captions", True):
@@ -346,6 +418,10 @@ def c_custom(x, c):
         x.sfx.append({"name": s["name"], "t": round(x.t(s["at"]), 4), "gain_db": s.get("gain_db", 0)})
     if c.get("hide_captions"):
         x.no_caps.append((x.t(c["hide_captions"][0]), x.t(c["hide_captions"][1])))
+    if c.get("box") and c.get("at"):
+        # optional: where it sits ([x0, y0, x1, y1]) and when ("at" / "until"), so overlaps get caught
+        t0, t1 = x.span(c)
+        x.box(c.get("id", "custom"), t0, t1, *c["box"])
 
 
 COMPONENTS = {"title": c_title, "label": c_label, "image": c_image, "video": c_video, "list": c_list, "stat": c_stat,
@@ -364,6 +440,9 @@ def captions(x):
     if cs.get("off_from") is not None:
         hidden.append((x.t(cs["off_from"]), x.total + 1))
     hl = {re.sub(r"[^\w']", "", h.lower()) for h in cs.get("highlight", [])}
+    from speech import fix_word, word_fixes
+    fixes = word_fixes(x.edit)
+    seg_end = {it["i"]: float(it["o1"]) for it in x.tl}
     chunks, cur = [], []
     for w in x.words:
         if cur and (len(cur) >= cs["max_words"] or w["s"] - cur[-1]["e"] > 0.25 or w["seg"] != cur[-1]["seg"]
@@ -378,6 +457,9 @@ def captions(x):
         t0 = ch[0]["s"]
         nxt = chunks[k + 1][0]["s"] if k + 1 < len(chunks) else x.total + 1
         t1 = min(nxt, ch[-1]["e"] + 0.45) if k + 1 < len(chunks) else x.total + 1
+        # never carry a caption into the next shot
+        t1 = min(t1, max(seg_end.get(ch[-1]["seg"], t1), ch[-1]["e"]))
+        t0 = x.snap(t0)
         if any(a - 0.01 <= t0 < b for a, b in hidden):
             continue
         for a, b in hidden:
@@ -385,7 +467,7 @@ def captions(x):
                 t1 = a
         parts = []
         for w in ch:
-            word = re.sub(r"[,?!;:]+$", "", w["w"])
+            word = re.sub(r"[,?!;:]+$", "", fix_word(w["w"], fixes))
             word = re.sub(r"(?<!\d)\.$", "", word)
             key = re.sub(r"[^\w']", "", word.lower())
             e = H.escape(word).replace("'", "&rsquo;")
@@ -396,9 +478,12 @@ def captions(x):
         x.setv(f"#c{k}", 0, "opacity: 0")
         if cs.get("anim", "fade") == "pop":
             x.tw(f"#c{k}", t0, "opacity: 0, scale: 0.9", "opacity: 1, scale: 1", 0.12)
+        elif cs.get("anim") == "cut":
+            x.setv(f"#c{k}", t0, "opacity: 1")
         else:
             x.tw(f"#c{k}", t0, "opacity: 0", "opacity: 1", 0.08, "none")
         x.setv(f"#c{k}", t1, "opacity: 0")
+        x.cap_spans.append((t0, t1))
         n += 1
     return n
 
@@ -432,7 +517,15 @@ def css(x):
     st, C = x.style, x.style["colors"]
     cs = dict(st["captions"])
     cs.update(x.edit.get("captions", {}))
-    ff = st["fonts"]
+    ff = dict(st["fonts"])
+    ff.setdefault("label", ff["body"])
+    lab_fam = ff["label"]["family"]
+
+    def wt(role, want):
+        """A font with one weight (Anton) is shown at that weight, not a fake bold."""
+        rng = str(ff[role].get("weight_range", "100 900")).split()
+        return rng[0] if len(rng) == 1 else want
+    lw = wt("label", 700)
     up = "uppercase" if st["title"].get("uppercase", True) else "none"
     cap_up = "uppercase" if cs.get("uppercase") else "none"
     stroke = cs.get("stroke", 0)
@@ -454,7 +547,7 @@ def css(x):
     .strike {{ position: absolute; left: -4%; right: -4%; top: 52%; height: 7px; border-radius: 4px; background: {C['accent2']};
       transform-origin: left center; }}
     .lbl {{ display: inline-block; transform: translateX(-50%); padding: 8px 20px 10px; border-radius: 14px; white-space: nowrap; z-index: 9;
-      font: 700 34px "{ff['body']['family']}", sans-serif; color: {C['text']}; }}
+      font: {lw} 34px "{lab_fam}", sans-serif; color: {C['text']}; }}
     .lbl.pill {{ background: {C['accent']}; color: {C['on_accent']}; box-shadow: 0 6px 16px rgba(0,0,0,.4); }}
     .lbl.glass {{ background: rgba(24,24,28,.62); border: 1.5px solid rgba(255,255,255,.55); box-shadow: 0 10px 28px rgba(0,0,0,.3); }}
     .lbl.plain {{ text-shadow: 0 2px 12px rgba(0,0,0,.6); }}
@@ -468,27 +561,55 @@ def css(x):
     .wbar i {{ width: 12px; height: 12px; border-radius: 50%; background: #FF5F57; }} .wbar i:nth-child(2) {{ background: #FEBC2E; }}
     .wbar i:nth-child(3) {{ background: #28C840; }}
     .vb {{ position: absolute; left: 50%; bottom: -19px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 7px;
-      padding: 5px 13px 6px 11px; border-radius: 9px; background: rgba(0,0,0,.88); color: #fff; font: 600 24px "{ff['body']['family']}";
+      padding: 5px 13px 6px 11px; border-radius: 9px; background: rgba(0,0,0,.88); color: #fff; font: {wt("label", 600)} 24px "{lab_fam}";
       white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,.35); }}
     .vb .eye {{ width: 24px; height: 24px; }} .vb.red {{ background: {C['accent2']}; }}
     .cap2 {{ position: absolute; left: 50%; bottom: -54px; transform: translateX(-50%); white-space: nowrap; padding: 6px 16px 8px;
-      border-radius: 12px; background: {C['accent']}; color: {C['on_accent']}; font: 700 26px "{ff['body']['family']}"; z-index: 6; }}
+      border-radius: 12px; background: {C['accent']}; color: {C['on_accent']}; font: {lw} 26px "{lab_fam}"; z-index: 6; }}
     .lst {{ display: flex; flex-direction: column; gap: 14px; padding: 22px 30px; border-radius: 22px; min-width: 560px;
       background: rgba(18,18,20,.78); border: 1.5px solid rgba(255,255,255,.22); box-shadow: 0 18px 40px rgba(0,0,0,.4); }}
-    .li {{ display: flex; align-items: center; gap: 18px; font: 700 42px "{ff['body']['family']}"; color: {C['text']}; white-space: nowrap; }}
+    .li {{ display: flex; align-items: center; gap: 18px; font: {lw} 42px "{lab_fam}"; color: {C['text']}; white-space: nowrap; }}
     .li .ck {{ display: none; }}
     .lst.chk .li .ck {{ display: block; flex: none; width: 40px; height: 40px; border-radius: 10px; border: 3px solid rgba(255,255,255,.6); }}
     .lst.chk .li .ck.on {{ background: {C['good']}; border-color: {C['good']}; }}
     .lst.chk .li .ck.on::after {{ content: "✓"; display: block; text-align: center; color: #fff; font: 700 30px/34px "{ff['body']['family']}"; }}
     .stat {{ text-align: center; }}
     .sv {{ font: 400 150px/1 "{ff['title']['family']}"; color: {C['accent']}; text-shadow: 0 6px 30px rgba(0,0,0,.5); }}
-    .sl {{ margin-top: 8px; font: 700 40px "{ff['body']['family']}"; color: {C['text']}; text-shadow: 0 2px 12px rgba(0,0,0,.6); }}
+    .sl {{ margin-top: 8px; font: {lw} 40px "{lab_fam}"; color: {C['text']}; text-shadow: 0 2px 12px rgba(0,0,0,.6); }}
     .full {{ left: 0; top: 0; width: 1080px; height: 1920px; z-index: 8; background: #000; overflow: hidden; }}
-    .cap {{ left: 40px; right: 40px; top: {cs['y']}px; transform: translateY(-50%); text-align: center; z-index: 10; white-space: nowrap;
+    .at {{ transform: translate(-50%, -50%); z-index: 9; }}
+    .cap {{ left: {cs.get('x0', 40)}px; width: {cs.get('x1', 1040) - cs.get('x0', 40)}px; top: {cs['y']}px; transform: translateY(-50%);
+      text-align: {cs.get('align', 'center')}; z-index: 10; white-space: {'normal' if cs.get('wrap') else 'nowrap'};
       font-family: "{ff['caption']['family']}", sans-serif; font-weight: {cs['weight']}; font-size: {cs['size']}px; line-height: 1.05;
       letter-spacing: {cs.get('letter_spacing', -1)}px; color: {cs.get('color', C['text'])}; text-transform: {cap_up}; {cap_shadow} }}
     .cap .bx.cbx {{ font-size: inherit; background: {C['box_bg']}; border: {st['title']['border']}px solid {C['box_border']}; padding: 6px 22px 9px; }}
 """
+
+
+def overlaps(x):
+    """Warn when two graphics (or a graphic and the captions) are on screen at the same time in the same place."""
+    cs = dict(x.style["captions"])
+    cs.update(x.edit.get("captions", {}))
+    cy, ch = cs["y"], cs["size"] * 0.75
+    cap_box = (cs.get("x0", 40), cy - ch, cs.get("x1", 1040), cy + ch)
+    found = []
+    B = x.boxes
+    for p in range(len(B)):
+        n1, a0, a1, *r1 = B[p]
+        for q in range(p + 1, len(B)):
+            n2, b0, b1, *r2 = B[q]
+            t0, t1 = max(a0, b0), min(a1, b1)
+            if t1 - t0 > 0.05 and r1[0] < r2[2] and r2[0] < r1[2] and r1[1] < r2[3] and r2[1] < r1[3]:
+                found.append((t0, f"'{n1}' and '{n2}' overlap on screen {t0:.2f}-{t1:.2f}s"))
+        for c0, c1 in x.cap_spans:
+            t0, t1 = max(a0, c0), min(a1, c1)
+            if t1 - t0 > 0.05 and r1[0] < cap_box[2] and cap_box[0] < r1[2] and r1[1] < cap_box[3] and cap_box[1] < r1[3]:
+                found.append((t0, f"'{n1}' covers the captions {t0:.2f}-{t1:.2f}s (move it, or hide_captions)"))
+                break
+    for t, msg in sorted(found):
+        ek.say("OVERLAP " + msg)
+        x.moments.append(t + 0.1)
+    return found
 
 
 def build(vdir):
@@ -499,6 +620,7 @@ def build(vdir):
             raise ek.EKError(f"Unknown graphic type '{c.get('type')}'. Types: {', '.join(COMPONENTS)}")
         fn(x, c)
     ncap = captions(x)
+    overlaps(x)
     for s in x.edit.get("sfx", []):
         x.sfx.append({"name": s["name"], "t": round(x.t(s["at"]), 4), "gain_db": s.get("gain_db", 0)})
     dur = x.total + 0.5
@@ -546,6 +668,8 @@ def build(vdir):
     open(os.path.join(x.gdir, "compositions", "gfx.html"), "w", encoding="utf-8").write(gfx)
     open(os.path.join(x.gdir, "index.html"), "w", encoding="utf-8").write(index)
     json.dump(sorted(x.sfx, key=lambda s: s["t"]), open(ek.work(vdir, "sfx_cues.json"), "w"), indent=1)
+    json.dump(x.clip_audio, open(ek.work(vdir, "clip_audio.json"), "w"), indent=1)
+    json.dump(sorted(set(round(t, 2) for t in x.moments)), open(ek.work(vdir, "gfx_moments.json"), "w"))
     ek.say(f"graphics built: {len(x.edit.get('graphics', []))} graphics, {ncap} captions, {len(x.sfx)} sound cues")
     return x
 
@@ -596,4 +720,7 @@ def snapshot_times(vdir):
         except ek.EKError:
             continue
         ts.append(min(t0 + 0.45, (t0 + t1) / 2))
+    mp = ek.work(vdir, "gfx_moments.json")
+    if os.path.exists(mp):
+        ts += json.load(open(mp))
     return sorted(set(round(t, 2) for t in ts))

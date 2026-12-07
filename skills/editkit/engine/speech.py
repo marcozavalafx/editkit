@@ -229,7 +229,7 @@ def take_entry(ws, r):
             "pieces": [[ws[run[0]]["s"], ws[run[-1]]["e"]] for run in runs], "restarts_removed": cuts}
 
 
-def takes(vdir, apply=False):
+def takes(vdir, apply=False, previews=None):
     edit = ek.load_edit(vdir)
     key = next(iter(edit["sources"]))
     tr = load_transcript(vdir, key)
@@ -311,10 +311,15 @@ def takes(vdir, apply=False):
             flags = ("" if t["complete"] else " [incomplete]") + (f" [stutter: {'; '.join(t['stutter'])}]" if t["stutter"] else "") \
                 + (f" [{t['restarts_removed']} restart(s) cut out]" if t.get("restarts_removed") else "")
             ek.say(f" {mark} take {k}: {t['s']:8.2f}-{t['e']:8.2f} match {t['ratio']:.2f}{flags} | {t['text']}")
+        if ln["takes"] and not any(t["complete"] and not t["stutter"] for t in ln["takes"]):
+            ek.say("   !! no clean, complete take of this line: let the client choose before the first render "
+                   "('ek takes <video> --previews')")
     if result.get("dropped_retakes"):
         ek.say(f"\nLeft out ({len(result['dropped_retakes'])}): earlier tries of a line said again later, and fragments:")
         for e in result["dropped_retakes"]:
             ek.say(f"   {e['s']:8.2f} {e['text'][:70]}  ({e['retake_of_later']})")
+    if previews is not None:
+        take_previews(vdir, result, previews or None)
     if apply:
         segs = []
         for ln in result["lines"]:
@@ -348,26 +353,83 @@ def words(vdir):
         key = seg.get("src", "A")
         if key not in cache:
             cache[key] = ek.load_audio(audio16k(vdir, key, ek.resolve_media(edit["sources"][key], vdir)))
-        a = int(round(float(item["s0"]) * 16000))
+        a = int(round((float(item["s0"]) + ek.audio_delay(edit, key)) * 16000))
         piece = cache[key][a:a + n].copy()
         if len(piece) < n:
             piece = np.concatenate([piece, np.zeros(n - len(piece), np.float32)])
         parts.append(piece)
     x = np.concatenate(parts) if parts else np.zeros(16000, np.float32)
+    ek.say(f"transcribing the edit ({float(total):.0f}s of voice)...")
     segs, _ = m.transcribe(x, word_timestamps=True, language=lang, condition_on_previous_text=False, vad_filter=False)
     bounds = [(float(i["o0"]), float(i["o1"]), i["i"]) for i in tl]
+    fixes = word_fixes(edit)
     out, lines_txt = [], []
+    shown = 0
     for sg in segs:
+        if sg.end - shown >= 20:
+            shown = sg.end
+            ek.say(f"  {sg.end:.0f}s of {float(total):.0f}s")
         for w in sg.words or []:
             mid = (w.start + w.end) / 2
             if w.end - w.start < 0.08 and w.probability < 0.4:
                 continue  # a made-up word in silence (Whisper does this at the very end)
             seg_i = next((k for a, b, k in bounds if a <= mid < b), bounds[-1][2])
-            out.append({"w": w.word.strip(), "s": round(w.start, 3), "e": round(w.end, 3), "seg": seg_i})
+            out.append({"w": fix_word(w.word.strip(), fixes), "s": round(w.start, 3), "e": round(w.end, 3), "seg": seg_i})
     for k, w in enumerate(out):
         gap = f"   <- {w['s'] - out[k - 1]['e']:.2f}s pause" if k and w["seg"] == out[k - 1]["seg"] and w["s"] - out[k - 1]["e"] > 0.3 else ""
         rep = "   <- repeated" if k and norm(w["w"]) == norm(out[k - 1]["w"]) else ""
         lines_txt.append(f"w{k:<4} {w['s']:7.2f}-{w['e']:7.2f}  seg{w['seg']:<3} {w['w']}{gap}{rep}")
     json.dump(out, open(ek.work(vdir, "words.json"), "w", encoding="utf-8"), indent=0, ensure_ascii=False)
     open(ek.work(vdir, "words.txt"), "w", encoding="utf-8").write("\n".join(lines_txt) + "\n")
-    ek.say(f"{len(out)} words over {float(total):.2f}s -> work/words.txt (use w<number> as a cue for graphics)")
+    ek.say(f"{len(out)} words over {float(total):.2f}s -> work/words.txt (cue graphics with @word, e.g. \"at\": \"@ryan\")")
+
+
+def word_fixes(edit):
+    """Misheard words, fixed every time: style.json and edit.json "captions": {"fix": {"leaks": "leads"}}."""
+    st = ek.load_style()
+    f = dict(st.get("captions", {}).get("fix", {}))
+    f.update((edit.get("captions") or {}).get("fix", {}))
+    return {norm(k): v for k, v in f.items()}
+
+
+def fix_word(word, fixes):
+    if not fixes:
+        return word
+    m = re.match(r"^(\W*)(.*?)(\W*)$", word)
+    lead, core, trail = m.groups()
+    new = fixes.get(norm(core))
+    if new is None:
+        return word
+    if core[:1].isupper() and new[:1].islower():
+        new = new[:1].upper() + new[1:]
+    return lead + new + trail
+
+
+def take_previews(vdir, result, only=None):
+    """A small phone video of each take of the lines that need the client's choice (no clean complete take, or
+    asked for), in checks/takes/, so the client can hear them and pick."""
+    edit = ek.load_edit(vdir)
+    out_dir = os.path.join(vdir, "checks", "takes")
+    os.makedirs(out_dir, exist_ok=True)
+    made = []
+    for ln in result["lines"]:
+        clean = [t for t in ln["takes"] if t["complete"] and not t["stutter"]]
+        if only is not None:
+            if ln["n"] not in only:
+                continue
+        elif clean or not ln["takes"]:
+            continue
+        for k, t in enumerate(ln["takes"]):
+            key = result["source"]
+            src = ek.resolve_media(edit["sources"][key], vdir)
+            a, b = max(t["s"] - 0.3, 0), t["e"] + 0.4
+            out = os.path.join(out_dir, f"line {ln['n']:02d} take {k}.mp4")
+            ek.ffmpeg("-ss", f"{a:.3f}", "-i", src, "-t", f"{b - a:.3f}", "-vf", "scale=-2:640", "-c:v", "libx264",
+                      "-preset", "veryfast", "-crf", "28", "-c:a", "aac", "-b:a", "96k", "-ac", "2", out)
+            made.append(f"  line {ln['n']} take {k} ({t['s']:.1f}s): {t['text'][:70]}  -> {out}")
+    if made:
+        ek.say("TAKE PREVIEWS (show these to the client and let them pick):")
+        for m_ in made:
+            ek.say(m_)
+    else:
+        ek.say("every line has a clean complete take; no previews needed")

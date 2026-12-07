@@ -40,7 +40,7 @@ if [ ! -x "$UV" ]; then
   mkdir -p "$TOOLS/uv"
   curl -fsSL "https://github.com/astral-sh/uv/releases/latest/download/uv-$UA-apple-darwin.tar.gz" | tar -xz -C "$TOOLS/uv" --strip-components 1
 fi
-export UV_NATIVE_TLS=1
+export UV_SYSTEM_CERTS=1
 export UV_PYTHON_INSTALL_DIR="$EK/python"
 
 # 3. Python environment

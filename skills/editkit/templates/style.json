@@ -14,7 +14,8 @@
   "fonts": {
     "title": { "family": "Anton", "file": "Anton-Regular.ttf", "weight_range": "400" },
     "body": { "family": "Inter", "file": "Inter.ttf", "weight_range": "100 900" },
-    "caption": { "family": "Inter", "file": "Inter.ttf", "weight_range": "100 900" }
+    "caption": { "family": "Inter", "file": "Inter.ttf", "weight_range": "100 900" },
+    "label": { "family": "Inter", "file": "Inter.ttf", "weight_range": "100 900" }
   },
   "captions": {
     "on": true,
@@ -28,14 +29,19 @@
     "shadow": true,
     "box": false,
     "anim": "fade",
-    "highlight": []
+    "x0": 40,
+    "x1": 1040,
+    "align": "center",
+    "wrap": false,
+    "highlight": [],
+    "fix": {}
   },
   "title": { "style": "box", "sizes": [64, 48, 34], "reveal": "words", "uppercase": true, "radius": 16, "border": 3 },
   "cards": { "radius": 14 },
   "layout": { "top": 240, "center": 860, "chest": 1170, "caption_y": 1400 },
   "safe_zone": { "x0": 60, "x1": 960, "y0": 210, "y1": 1520 },
   "framing": { "zoom": 1.0, "zoom_x": 0.5, "zoom_y": 0.35 },
-  "grade": { "lut": null, "filters": "" },
+  "grade": { "lut": null, "lut_when": null, "filters": "" },
   "voice": { "cleanup": false, "denoise": 10, "level": "none", "target_lufs": -16 },
   "editing": { "max_pause": 0.35, "overlap_ms": 80 },
   "music": { "peak_db": -20, "fade_out": 0.6 },
