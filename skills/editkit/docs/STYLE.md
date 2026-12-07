@@ -47,9 +47,9 @@ Ask once, in a short friendly list (they can skip anything):
   - `title`: `style` ("box" = bordered box, "plain"), `sizes`, `reveal` ("words", "pop", "rise", "cut")
   - `framing`: `zoom` (1.0 = whole frame; 1.2 = a bit closer), `zoom_y` (0 keeps the top of the frame = most headroom;
     0.5 = centred). Aim: eyes in the upper third, head fully in frame, never cut off.
-  - `grade.lut`: a path in `Brand/luts/` only if they sent a LUT; otherwise none. `grade.lut_when`:
-    `{"make": "Sony"}` puts it only on footage from that camera (read from the file and its sidecar); other cameras
-    in the same video stay as filmed.
+  - `grade.lut`: a path in `Brand/luts/` only if they sent a LUT; otherwise none. It goes on all their footage.
+    Only if they say it's for one camera (and they also film on another, e.g. a phone), add `grade.lut_when` with
+    that camera's maker, e.g. `{"make": "Canon"}`: footage from other cameras then stays as filmed.
   - `safe_zone`: from their guide if they sent one.
   - `voice.cleanup` (free noise reduction, off) and `voice.level` ("none": voice untouched; see docs/SOUND.md), `editing.overlap_ms` (L-cut, 80), `music.peak_db` (-20), `sfx_peak_db` (-14)
 

@@ -64,7 +64,7 @@ def picture_chain(info, seg, style, edit, vdir, fit="cover"):
 
 def pick_lut(seg, edit, grade, vdir):
     """The LUT for one segment. A clip uses only its own "lut". A take uses the edit's "lut" or the style's grade.lut;
-    either can be per source ({"A": "Brand/luts/x.cube", "B": null}). grade.lut_when ({"make": "Sony"}) limits the
+    either can be per source ({"A": "Brand/luts/x.cube", "B": null}). grade.lut_when (optional, e.g. {"make": "Canon"}) limits the
     style's LUT to footage from that camera (read from the file's tags or its sidecar)."""
     if seg.get("type", "take") != "take":
         return seg.get("lut")
