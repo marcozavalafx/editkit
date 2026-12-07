@@ -28,10 +28,6 @@
 - Fonts:
 - Inspiration videos (link + what to take from each):
 
-## Photos and visuals
-- How much: photos or visuals on most lines (something new every 3-5 seconds)
-- Photos from: real photos of the actual thing (web image search, real app or site screenshots, YouTube frames)
-
 ## Music and sounds
 - Music: none unless I pick a track for a video.
 - Sound effects: Pixabay starter set (see the brand page).

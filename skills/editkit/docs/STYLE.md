@@ -15,10 +15,6 @@ Ask once, in a short friendly list (they can skip anything):
 - logo, brand colours, fonts (font files go in `Brand/fonts`)
 - the captions they want: **talking captions** (the words as they speak) and **titles** (the hook text at the start,
   labels, the call to action), each with its font (or a video whose captions they like); if they don't care, the default
-- **how much should be on screen besides them:** photos and visuals on most lines (something new every 3-5 seconds),
-  on some lines, or mostly just them talking. And where photos should come from: real photos of the actual thing
-  (web image search, screenshots of the real app or site, YouTube frames), their own photos, or stock. Ask this
-  directly: the videos they send don't always show it, and it decides how full every first edit is.
 - music they like (files go in `Brand/music`) and any sound-effect site, subscription (Epidemic Sound, Artlist...) or
   folder they already use (otherwise Pixabay)
 - how they film: phone or camera (which camera), and **"do you use a LUT or colour preset on your footage?"** (ask it
