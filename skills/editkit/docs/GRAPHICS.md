@@ -60,6 +60,16 @@ Example:
 ]
 ```
 
+## Finding photos
+
+Use where the style says photos come from. By default that's real photos of the actual thing the line names: a web
+image search (Google or Bing Images, in Claude in Chrome or the built-in browser), a screenshot of the real app, site
+or post, or a frame from a YouTube video. Pick the most widely known version first (the famous person, the real
+logo, the actual product). Prefer a candid, real-looking photo to a posed stock one, and a big, sharp file (at least
+1000 px on its short side). Save each one into the video's `gfx/assets/` with a plain name (`tesla_cybertruck.jpg`) and
+use it in an `image` card (beside the speaker, never on their face) or a `fullscreen` cutaway starting on a cut. Look
+at every photo before using it: right subject, no watermark, nothing that would embarrass the client.
+
 ## Custom pieces
 
 `custom` puts your own HTML into the layer and your own GSAP animation on its timeline `tl`. Write any time as
