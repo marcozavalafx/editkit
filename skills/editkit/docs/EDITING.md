@@ -113,14 +113,9 @@ in edit.json (or style.json for every video). It survives every re-run of `ek wo
 ## 6. Visuals, sound, music
 
 Plan visuals line by line (`docs/GRAPHICS.md`): for each line ask why it matters to the viewer, and add a visual only
-where it makes the point clearer. Put them in `edit.json` under `"graphics"`.
-
-**How many:** the first edit has photos or visuals on most lines, something new on screen every 3-5 seconds (titles
-and captions don't count), above all wherever a line names a real thing (a person, a brand, an app, a place, a
-number). Don't ask the client about it, and don't hold back because their reference videos are sparse: they should
-never have to ask for photos, and a first edit with only titles and captions is not done. Show fewer only if the
-client has said so (a rule in `Brand/style.md`). When a line has nothing to show, a different framing
-of the speaker counts as the change. Get the photos (`docs/GRAPHICS.md`, "Finding photos") before writing the graphics. Extra sounds go in `"sfx"`, music in
+where it makes the point clearer. Put them in `edit.json` under `"graphics"`. How much goes on screen depends on the video,
+the client's style and their references: some styles use real photos or clips, some motion graphics, some mostly the
+speaker. When a visual is a real thing, get it as in `docs/GRAPHICS.md`, "Finding photos and clips". Extra sounds go in `"sfx"`, music in
 `"music"` (`docs/SOUND.md`). Captions are automatic from the words; settings in `"captions"`.
 
 ## 7. Render and check

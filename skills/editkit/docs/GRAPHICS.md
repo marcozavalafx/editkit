@@ -60,15 +60,29 @@ Example:
 ]
 ```
 
-## Finding photos
+## Finding photos and clips
 
-Use where the style says photos come from. By default that's real photos of the actual thing the line names: a web
-image search (Google or Bing Images, in Claude in Chrome or the built-in browser), a screenshot of the real app, site
-or post, or a frame from a YouTube video. Pick the most widely known version first (the famous person, the real
-logo, the actual product). Prefer a candid, real-looking photo to a posed stock one, and a big, sharp file (at least
-1000 px on its short side). Save each one into the video's `gfx/assets/` with a plain name (`tesla_cybertruck.jpg`) and
-use it in an `image` card (beside the speaker, never on their face) or a `fullscreen` cutaway starting on a cut. Look
-at every photo before using it: right subject, no watermark, nothing that would embarrass the client.
+**Where they may come from** is asked once, in the style questions (`docs/STYLE.md`). If the style has no answer
+yet (an older style), ask before the first search: "For photos and clips, can I search the whole web (Google, YouTube, Instagram), or only
+copyright-free sites? The whole web finds the real thing; copyright-free sites are safer but more limited and look
+more like stock." Save the answer as a rule in `Brand/style.md` (as `docs/STYLE.md` says for rules) and never ask again.
+
+**Whole web:** don't limit the search to copyright-free or stock sites. Find the
+actual thing the line names: a web image search (Google or Bing Images, in Claude in Chrome or the built-in browser), a
+screenshot of the real app, site or post, or a frame from a YouTube video. **Copyright-free only:** search free sites
+(Pexels, Unsplash, Pixabay, Wikimedia Commons), the client's own photos, and screenshots of their own accounts.
+
+Either way: pick the most widely known version first (the famous person, the real logo, the actual product). Prefer
+a candid, real-looking photo to a posed stock one, and a big, sharp file (at least 1000 px on its short side). Save
+each one into the video's `gfx/assets/` with a plain name (`tesla_cybertruck.jpg`) and use it in an `image` card
+(beside the speaker, never on their face) or a `fullscreen` cutaway starting on a cut. Look at every photo before
+using it: right subject, no watermark, nothing that would embarrass the client.
+
+**Clips:** when a moving clip shows the point better than a photo (a real ad, an interview, a news moment, another
+creator's reel), download just the seconds needed: `ek clip <link> --video "<video>" --from 12 --dur 4 --name ad1`
+(YouTube, Instagram, TikTok links; saved in the video's `clips/`). Use it in a `video` card (muted, or `"sound": true`
+to hear it) or a `fullscreen` cutaway. Watch it before using it. Copyright-free only: the client's own clips or free
+stock video sites.
 
 ## Custom pieces
 

@@ -15,6 +15,9 @@ Ask once, in a short friendly list (they can skip anything):
 - logo, brand colours, fonts (font files go in `Brand/fonts`)
 - the captions they want: **talking captions** (the words as they speak) and **titles** (the hook text at the start,
   labels, the call to action), each with its font (or a video whose captions they like); if they don't care, the default
+- **"For photos and clips in your videos, can I search the whole web (Google, YouTube, Instagram), or only
+  copyright-free sites?"** The whole web finds the real thing; copyright-free sites are safer but more limited and look
+  more like stock. Save the answer as a rule.
 - music they like (files go in `Brand/music`) and any sound-effect site, subscription (Epidemic Sound, Artlist...) or
   folder they already use (otherwise Pixabay)
 - how they film: phone or camera (which camera), and **"do you use a LUT or colour preset on your footage?"** (ask it
