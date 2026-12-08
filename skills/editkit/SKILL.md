@@ -19,7 +19,9 @@ they ask. Say what you're doing while long steps run. Never ask them to open a t
   `ek` command of a session, check that `"engine"` in `~/.editkit/config.json` is this skill's own `engine/` folder. If
   it isn't, EditKit was updated: run the setup again first (about a minute; it keeps the Studio and its style), then
   tell the client in one line which version they're on now (`version` in this plugin's `.claude-plugin/plugin.json`).
-- **Studio folder** (made by setup, path in `~/.editkit/config.json`):
+- **Studio folder** (made by setup, path in `~/.editkit/config.json`): the folder the client made for their videos and
+  opens their EditKit sessions in. If this session is in a different folder, tell them once, in plain words, to open
+  their EditKit sessions in that folder: the Claude app only plays previews of files inside the session's folder.
   - `Brand/` holds the style file (`style.md` + `style.json`), the brand page, fonts, logo, music, sound effects, and the
     reference analyses.
   - `Videos/<date> <title>/` is one folder per video: `edit.json` (the edit plan), `script.txt`, `work/` (transcripts,
@@ -62,8 +64,9 @@ they ask. Say what you're doing while long steps run. Never ask them to open a t
 11. **Audio levels:** voice peaks between -12 and -3 dB, final just under -3 dB, music well under the voice (style default
     -20 dB peak).
 12. **Full video first.** Render the whole edit, then show it. A storyboard only if they ask.
-13. **Delivery:** send ONE playable phone preview, plus the full-quality file's path as text the client can paste into File
-    Explorer / Finder. Never send the full-quality file as a preview. See `docs/DELIVERY.md`.
+13. **Delivery:** send ONE playable phone preview (a file card, never a link), then where the full-quality file is: the
+    folder in plain words (`<Studio folder> → Exported`) and the file name alone in a code block, to paste into Finder's /
+    File Explorer's search box. Never send the full-quality file as a preview. See `docs/DELIVERY.md`.
 14. **Keep every version.** Nothing is deleted without asking. When storage runs low, list the specific files and ask.
 15. **"Make this a rule"** (or any correction the client wants every time): add it to `Brand/style.md` under Rules with
     a "Why:", rebuild the brand page, and confirm in one line.

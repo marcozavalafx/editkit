@@ -8,8 +8,10 @@ One time per computer, about 10-20 minutes (mostly downloads). No admin password
 - **Windows:** `powershell -ExecutionPolicy Bypass -File "<this skill folder>/setup/setup.ps1"`
 - **Mac:** `sh "<this skill folder>/setup/setup.sh"`
 
-Options: `-Studio "<path>"` / `--studio "<path>"` puts the Studio folder somewhere else (default: `EditKit Studio` in
-the home folder). Pick a drive with space (each video keeps 1-5 GB of working files), and avoid a folder that syncs to
+Options: `-Studio "<path>"` / `--studio "<path>"` sets the Studio folder. On a first setup it's the folder the Claude
+session was opened in (the folder the client made for their videos): Brand, Videos and Exported go straight into it,
+and the app can only play previews of files inside the session's folder. Without the option, setup uses the folder it
+runs in (`EditKit Studio` in the home folder if that's the home folder itself). Pick a drive with space (each video keeps 1-5 GB of working files), and avoid a folder that syncs to
 the cloud (OneDrive / iCloud Documents): big video files would upload all day.
 
 **Running it again (after an update):** if `~/.editkit/config.json` already names a Studio folder that exists, run

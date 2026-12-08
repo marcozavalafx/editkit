@@ -34,13 +34,17 @@ To check it worked: Settings → Plugins → search "EditKit". It shows the vers
 
 ## Step 2: Set up your computer
 
-In a Code tab, type:
-```
-/editkit-setup
-```
-Claude installs everything EditKit needs (no admin password) and makes your **Studio folder**, where your style and
-videos live. It asks once where to put it; the default is fine. The first time takes 10 to 20 minutes. When it says
-**READY**, you're set.
+1. **Make a folder for your videos**, for example "My Videos" in your Documents. Not on the Desktop or in a folder that
+   syncs to the cloud (OneDrive, iCloud Drive): video files are big.
+2. In the Claude app, start a new **Code** session and pick that folder for it. Always open your EditKit sessions in
+   this folder: it's where your videos go, and Claude can only play your previews from there.
+3. Type:
+   ```
+   /editkit-setup
+   ```
+
+Claude installs everything EditKit needs (no admin password) and sets up your folder. The first time takes 10 to 20
+minutes. When it says **READY**, you're set.
 
 ## Step 3: Build your style
 
@@ -64,7 +68,7 @@ can also give it a link or just tell it what the video is about.
 
 You get two things back:
 - a **phone preview** you can play right in the chat
-- the **full-quality video**, saved in your Studio's `Exported` folder (the path is shown so you can copy it)
+- the **full-quality video**, saved in your folder's `Exported` folder, with its file name in a copy box
 
 ## Step 5: Ask for changes
 
@@ -88,11 +92,16 @@ version you have: Settings → Plugins → EditKit.
   to my Claude settings". It adds it to `~/.claude/settings.json`. Restart the app.
 - **Setup prints MISSING:** Claude does the fix it prints and runs setup again. If it gets stuck, send it a screenshot.
 
-## Your Studio folder
+## Where your videos are
 
-- `Brand/`: your style, brand page, fonts, music, sound effects
+Everything is in the folder you made in Step 2:
+
+- `Exported/`: every finished video and its phone preview
 - `Videos/`: one folder per video (the edit plan and working files)
-- `Exported/`: every finished version and its phone preview
+- `Brand/`: your style, brand page, fonts, music, sound effects
+
+Each finished video comes with a preview you can play right in the chat, and its file name in a box with a copy
+button: paste it into Finder's search box (Mac) or File Explorer's search box (Windows) and the video comes up.
 
 Your raw footage is never copied: it stays where you keep it. Every version is kept; nothing is deleted without asking.
 

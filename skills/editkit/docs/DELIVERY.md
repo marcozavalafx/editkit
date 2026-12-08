@@ -7,12 +7,17 @@
 - `<title> vN (phone preview).mp4`: 720p, under 10 MB, so it can reach a phone through the chat
 
 Send them like this, every time, without being asked:
-1. **One playable phone preview:** send the preview file (in Claude Code: SendUserFile with display "render"). Never
-   send the full-quality file as a preview, and never send a second file card.
-2. **The full-quality file's location** as plain text in its own code block, so the client can paste it into File
-   Explorer / Finder and open it at once, e.g.
+1. **One playable phone preview:** send the preview file as a file card (in Claude Code: the SendUserFile tool with
+   display "render"; if it's listed as deferred, load it first). Never a link instead of the card: a link opens the
+   file pane, not a player. Never send the full-quality file as a preview, and never send a second file card. The
+   app only plays files inside the session's folder, so this works when the session is in the Studio folder.
+2. **Where the full-quality file is,** in two parts:
+   - the folder, in plain words: `Full quality: <Studio folder name> → Exported`
+   - the file name alone in its own code block (it gets a copy button), with "paste it into Finder's search box (or
+     File Explorer's search box on Windows)". A pasted name finds the file there; a pasted path does nothing.
+
    ```
-   C:\Users\Sam\EditKit Studio\Exported\Morning routine v3.mp4
+   Morning routine v3.mp4
    ```
 3. A short plain list of what changed in this version (for revisions).
 

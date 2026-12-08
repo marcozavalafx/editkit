@@ -152,7 +152,10 @@ if (-not $SkipModels) {
 if (-not $Studio) {
   $cfgOld = Join-Path $EK "config.json"
   if (Test-Path $cfgOld) { $Studio = (Get-Content $cfgOld -Raw | ConvertFrom-Json).studio }
-  if (-not $Studio) { $Studio = Join-Path $HOME "EditKit Studio" }
+  if (-not $Studio) {
+    $here = (Get-Location).Path
+    if ($here.TrimEnd('') -ne $HOME.TrimEnd('')) { $Studio = $here } else { $Studio = Join-Path $HOME "EditKit Studio" }
+  }
 }
 $cfg = [ordered]@{
   studio = $Studio; python = $py; engine = $Engine; ca_bundle = $bundle; hyperframes_version = $HF_VERSION

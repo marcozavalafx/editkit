@@ -127,7 +127,9 @@ fi
 if [ -z "$STUDIO" ] && [ -f "$EK/config.json" ]; then
   STUDIO="$("$PY" -c "import json; print(json.load(open('$EK/config.json')).get('studio') or '')")"
 fi
-[ -z "$STUDIO" ] && STUDIO="$HOME/EditKit Studio"
+if [ -z "$STUDIO" ]; then
+  if [ "$(pwd)" != "$HOME" ]; then STUDIO="$(pwd)"; else STUDIO="$HOME/EditKit Studio"; fi
+fi
 "$PY" - "$EK/config.json" "$STUDIO" "$PY" "$ENGINE" "$BUNDLE" "$HF_VERSION" "$FF" "$FFPROBE" "$NODE" "$NPM" "$HFBIN" <<'EOF'
 import json, sys
 p, studio, py, engine, bundle, hfv, ff, ffp, node, npm, hf = sys.argv[1:]
