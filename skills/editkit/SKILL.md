@@ -15,7 +15,9 @@ they ask. Say what you're doing while long steps run. Never ask them to open a t
 
 - **Engine:** run `~/.editkit/ek <command>` (Windows: `%USERPROFILE%\.editkit\ek.cmd <command>`). If it isn't there,
   run the setup (below). The engine's code is in this skill's folder under `engine/`; full command list: `ek --help`.
-- **After an update:** EditKit updates itself in the background (setup turns on Claude's auto-update). Before the first
+- **After an update:** the client updates from Settings → Plugins → Add → Manage marketplaces → ⋯ → Check for updates,
+  then restarts the app (setup also turns on Claude's auto-update, but the desktop app doesn't reliably run it). If they
+  ask how to update, tell them those steps. Before the first
   `ek` command of a session, check that `"engine"` in `~/.editkit/config.json` is this skill's own `engine/` folder. If
   it isn't, EditKit was updated: run the setup again first (about a minute; it keeps the Studio and its style), then
   tell the client in one line which version they're on now (`version` in this plugin's `.claude-plugin/plugin.json`).

@@ -79,12 +79,14 @@ When you want something in every video from now on, say **"make that a rule"** (
 
 ## Updating
 
-EditKit updates itself. Setup turns on Claude's auto-update for it, so new versions download in the background while
-you use Claude and are ready the next time you open the app. The first time you edit after an update, Claude finishes
-it (about a minute) and tells you which version you're on.
+When there's a new version of EditKit:
 
-To update right away instead: Settings → Plugins → EditKit → **⋯** → **Update**, then restart the app. To check which
-version you have: Settings → Plugins → EditKit.
+1. Settings → Plugins → **Add** (top right) → **Manage marketplaces**.
+2. Click the **⋯** next to **editkit**, choose **Check for updates**, then **Done**.
+3. Quit the Claude app completely and open it again.
+
+The first time you edit after an update, Claude finishes setting it up (about a minute) and tells you which version
+you're on. To see your version: Settings → Plugins → EditKit.
 
 ## If something doesn't work
 
