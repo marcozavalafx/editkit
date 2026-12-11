@@ -11,6 +11,7 @@ Send them like this, every time, without being asked:
    display "render"; if it's listed as deferred, load it first). Never a link instead of the card: a link opens the
    file pane, not a player. Never send the full-quality file as a preview, and never send a second file card. The
    app only plays files inside the session's folder, so this works when the session is in the Studio folder.
+   **In Codex:** a markdown link to the preview file's full path shows as a player in the chat; send one, nothing else.
 2. **Where the full-quality file is,** in two parts:
    - the folder, in plain words: `Full quality: <Studio folder name> → Exported`
    - the file name alone in its own code block (it gets a copy button), with "paste it into Finder's search box (or

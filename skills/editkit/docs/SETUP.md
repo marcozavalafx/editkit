@@ -9,7 +9,7 @@ One time per computer, about 10-20 minutes (mostly downloads). No admin password
 - **Mac:** `sh "<this skill folder>/setup/setup.sh"`
 
 Options: `-Studio "<path>"` / `--studio "<path>"` sets the Studio folder. On a first setup it's the folder the Claude
-session was opened in (the folder the client made for their videos): Brand, Videos and Exported go straight into it,
+session (or Codex chat) was opened in (the folder the client made for their videos): Brand, Videos and Exported go straight into it,
 and the app can only play previews of files inside the session's folder. Without the option, setup uses the folder it
 runs in (`EditKit Studio` in the home folder if that's the home folder itself). Pick a drive with space (each video keeps 1-5 GB of working files), and avoid a folder that syncs to
 the cloud (OneDrive / iCloud Documents): big video files would upload all day.
@@ -47,9 +47,22 @@ to every tool. If downloads still fail, run the setup again (it re-reads the cer
 ## After the setup
 
 - No style yet: build it (`docs/STYLE.md`). Don't ask for footage before the brand page is approved.
-- Claude in Chrome (optional): lets you read script comments and open reels that need the client's sign-in.
+- Claude in Chrome (optional; in Codex, the ChatGPT Chrome extension): lets you read script comments, open reels that
+  need the client's sign-in, and use an outside voice enhancer. See "Browser steps" in SKILL.md.
+
+## Claude and Codex on one computer
+
+Each app installs its own copy of EditKit. Setup notices which one it's running from (a copy inside a `.codex` folder is
+Codex's) and writes that app's launcher: `ek` for Claude, `ek-codex` for Codex, with `engine` / `engine_codex` in
+`config.json`. Setting up one app never points the other at its copy. The tools, the Studio and the style are shared.
 
 ## Updating
+
+**Codex:** move the installed `editkit` and `editkit-*` folders out of Codex's skills folder (to the Trash/Recycle Bin;
+they hold only EditKit's own files), install again from `marcozavalafx/editkit` with the same paths (SKILL.md, "Running
+in Codex"), then run the setup again. The Studio, style and videos aren't touched.
+
+**Claude:**
 
 Setup also turns on Claude's auto-update for EditKit (`ek autoupdate`: `"autoUpdate": true` on the `editkit` entry of
 `extraKnownMarketplaces` in `~/.claude/settings.json`, a backup saved next to it first). The desktop app doesn't reliably run

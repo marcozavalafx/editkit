@@ -14,6 +14,11 @@ $PY_VERSION = "3.11"
 $EK = if ($env:EDITKIT_HOME) { $env:EDITKIT_HOME } else { Join-Path $HOME ".editkit" }
 $Skill = Split-Path -Parent $PSScriptRoot
 $Engine = Join-Path $Skill "engine"
+# Claude and Codex (ChatGPT) each install their own copy of EditKit; each gets its own launcher so setting up one app
+# never points the other app at its copy. They share the tools, the Studio and the style.
+$App = if ($Skill -match '[\\/]\.codex[\\/]' -or ($env:CODEX_HOME -and $Skill.StartsWith($env:CODEX_HOME))) { "codex" } else { "claude" }
+$Launcher = if ($App -eq "codex") { "ek-codex.cmd" } else { "ek.cmd" }
+$EngineKey = if ($App -eq "codex") { "engine_codex" } else { "engine" }
 $Tools = Join-Path $EK "tools"
 New-Item -ItemType Directory -Force $EK, $Tools, (Join-Path $EK "fonts") | Out-Null
 function Say($m) { Write-Host "[EditKit] $m" }
@@ -149,20 +154,25 @@ if (-not $SkipModels) {
 }
 
 # 9. config, launcher, Studio
+$cfgOld = Join-Path $EK "config.json"
+$old = if (Test-Path $cfgOld) { Get-Content $cfgOld -Raw | ConvertFrom-Json } else { $null }
 if (-not $Studio) {
-  $cfgOld = Join-Path $EK "config.json"
-  if (Test-Path $cfgOld) { $Studio = (Get-Content $cfgOld -Raw | ConvertFrom-Json).studio }
+  if ($old) { $Studio = $old.studio }
   if (-not $Studio) {
     $here = (Get-Location).Path
     if ($here.TrimEnd('') -ne $HOME.TrimEnd('')) { $Studio = $here } else { $Studio = Join-Path $HOME "EditKit Studio" }
   }
 }
 $cfg = [ordered]@{
-  studio = $Studio; python = $py; engine = $Engine; ca_bundle = $bundle; hyperframes_version = $HF_VERSION
+  studio = $Studio; python = $py; engine = $null; engine_codex = $null; ca_bundle = $bundle; hyperframes_version = $HF_VERSION
   tools = [ordered]@{ ffmpeg = $ff; ffprobe = $ffprobe; node = $node; npm = $npm; hyperframes = $hfBin }
 }
+if ($old) { $cfg.engine = $old.engine; $cfg.engine_codex = $old.engine_codex }   # keep the other app's copy
+$cfg[$EngineKey] = $Engine
+if (-not $cfg.engine_codex) { $cfg.Remove("engine_codex") }
 [IO.File]::WriteAllText((Join-Path $EK "config.json"), ($cfg | ConvertTo-Json -Depth 4))
-[IO.File]::WriteAllText((Join-Path $EK "ek.cmd"), "@echo off`r`n`"$py`" `"$Engine\ek.py`" %*`r`n")
+[IO.File]::WriteAllText((Join-Path $EK $Launcher), "@echo off`r`n`"$py`" `"$Engine\ek.py`" %*`r`n")
+Say "This copy of EditKit is for $App; its launcher is $Launcher."
 & $py (Join-Path $Engine "ek.py") studio $Studio
-& $py (Join-Path $Engine "ek.py") autoupdate
+if ($App -eq "claude") { & $py (Join-Path $Engine "ek.py") autoupdate }
 & $py (Join-Path $Engine "ek.py") doctor

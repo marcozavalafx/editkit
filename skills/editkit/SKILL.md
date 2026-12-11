@@ -1,26 +1,31 @@
 ---
 name: editkit
-description: EditKit edits talking-head videos (Instagram Reels, TikTok, Shorts) on this computer in the client's own style. It cuts the raw footage to the best takes with zero silence between lines, keeps the voice natural, adds captions, graphics, sound effects and music, and exports a full-quality video plus a phone preview. The first run builds the client's brand style (brand page they approve). Use when someone wants to set up EditKit, build or change their video style, edit a video or reel, revise an edit ("change this", "make this a rule"), or types /editkit, /editkit-setup, /editkit-style, /editkit-edit or /editkit-rule.
+description: EditKit edits talking-head videos (Instagram Reels, TikTok, Shorts) on this computer in the client's own style. It cuts the raw footage to the best takes with zero silence between lines, keeps the voice natural, adds captions, graphics, sound effects and music, and exports a full-quality video plus a phone preview. The first run builds the client's brand style (brand page they approve). Use when someone wants to set up EditKit, build or change their video style, edit a video or reel, revise an edit ("change this", "make this a rule"), or types /editkit, /editkit-setup, /editkit-style, /editkit-edit or /editkit-rule (in Codex: $editkit, $editkit-setup, $editkit-style, $editkit-edit, $editkit-rule).
 ---
 
 # EditKit
 
-Raw footage in, a finished vertical video out, in the client's style. You (Claude) make every creative decision; the
-engine (`ek`) does the exact work: transcription, takes, waveform cuts, rendering, mixing, exports, checks.
+Raw footage in, a finished vertical video out, in the client's style. You (Claude, or Codex in the ChatGPT app) make
+every creative decision; the engine (`ek`) does the exact work: transcription, takes, waveform cuts, rendering, mixing,
+exports, checks.
 
 The client is a business owner, usually not technical. Talk in plain words, never in file formats or tool names unless
 they ask. Say what you're doing while long steps run. Never ask them to open a terminal.
 
 ## Where things are
 
-- **Engine:** run `~/.editkit/ek <command>` (Windows: `%USERPROFILE%\.editkit\ek.cmd <command>`). If it isn't there,
-  run the setup (below). The engine's code is in this skill's folder under `engine/`; full command list: `ek --help`.
-- **After an update:** the client updates from Settings → Plugins → Add → Manage marketplaces → ⋯ → Check for updates,
-  then restarts the app (setup also turns on Claude's auto-update, but the desktop app doesn't reliably run it). If they
-  ask how to update, tell them those steps. Before the first
-  `ek` command of a session, check that `"engine"` in `~/.editkit/config.json` is this skill's own `engine/` folder. If
-  it isn't, EditKit was updated: run the setup again first (about a minute; it keeps the Studio and its style), then
-  tell the client in one line which version they're on now (`version` in this plugin's `.claude-plugin/plugin.json`).
+- **Engine:** run `~/.editkit/ek <command>` (Windows: `%USERPROFILE%\.editkit\ek.cmd <command>`). **In Codex** the
+  launcher is `~/.editkit/ek-codex` (Windows: `ek-codex.cmd`), and `ek` in these docs means that launcher. If it isn't
+  there, run the setup (below). The engine's code is in this skill's folder under `engine/`; full command list:
+  `ek --help`. Claude and Codex each have their own copy of EditKit and their own launcher; they share the tools, the
+  Studio and the style.
+- **After an update:** in Claude the client updates from Settings → Plugins → Add → Manage marketplaces → ⋯ → Check
+  for updates, then restarts the app (setup also turns on Claude's auto-update, but the desktop app doesn't reliably
+  run it). In Codex, see "Running in Codex" below. If they ask how to update, tell them those steps. Before the first
+  `ek` command of a session, check that `"engine"` (in Codex: `"engine_codex"`) in `~/.editkit/config.json` is this
+  skill's own `engine/` folder. If it isn't, EditKit was updated: run the setup again first (about a minute; it keeps
+  the Studio and its style), then tell the client in one line which version they're on now (`version` in this skill's
+  `VERSION` file).
 - **Studio folder** (made by setup, path in `~/.editkit/config.json`): the folder the client made for their videos and
   opens their EditKit sessions in. If this session is in a different folder, tell them once, in plain words, to open
   their EditKit sessions in that folder: the Claude app only plays previews of files inside the session's folder.
@@ -66,7 +71,7 @@ they ask. Say what you're doing while long steps run. Never ask them to open a t
 11. **Audio levels:** voice peaks between -12 and -3 dB, final just under -3 dB, music well under the voice (style default
     -20 dB peak).
 12. **Full video first.** Render the whole edit, then show it. A storyboard only if they ask.
-13. **Delivery:** send ONE playable phone preview (a file card, never a link), then where the full-quality file is: the
+13. **Delivery:** send ONE playable phone preview (a file card in Claude, never a link; in Codex see below), then where the full-quality file is: the
     folder in plain words (`<Studio folder> → Exported`) and the file name alone in a code block, to paste into Finder's /
     File Explorer's search box. Never send the full-quality file as a preview. See `docs/DELIVERY.md`.
 14. **Keep every version.** Nothing is deleted without asking. When storage runs low, list the specific files and ask.
@@ -79,6 +84,35 @@ they ask. Say what you're doing while long steps run. Never ask them to open a t
    together), show the client the takes (`ek takes --previews`) and let them pick BEFORE the first render.
 18. **Ask when a note could mean two things** ("the caption hook" = the title, the card, or its label?), in one short
    question with the options. Don't guess and render.
+
+## Browser steps
+
+Some steps need the client's own browser, where they're signed in: an outside voice enhancer they use (Adobe Podcast,
+Descript...), comments on a Google Docs or Notion script, a reel behind a login, a web image search. Use the browser
+extension, which works in its own tabs while the client keeps using their computer: **Claude in Chrome** in Claude, the
+**ChatGPT Chrome extension** in Codex (it's the Chrome plugin; the client can type `@Chrome`). Check it's connected
+right before the first step that needs it, not at the start. If it isn't connected, tell the client in plain words how
+to connect it, and wait. **Never use Computer Use or screen control for these steps**: it takes over the client's mouse
+and screen, and stops when they touch anything. A public page with no sign-in may use a built-in browser instead.
+
+## Running in Codex (ChatGPT)
+
+These docs are written for Claude; in Codex, read them like this:
+- **Commands:** `/editkit-setup`, `/editkit-style`, `/editkit-edit`, `/editkit-rule` are `$editkit-setup`,
+  `$editkit-style`, `$editkit-edit`, `$editkit-rule` (or plain words with `$editkit`).
+- **Launcher:** `ek` is `~/.editkit/ek-codex` (above); the setup is the same script, and it sets that up by itself.
+- **Claude in Chrome** means the ChatGPT Chrome extension (Browser steps, above). A "Claude connector" means a ChatGPT
+  app or connector (Notion, a sound library...) connected in the ChatGPT app.
+- **Delivery:** show the phone preview so it plays in the chat (a markdown link to the preview file's full path shows
+  as a player in Codex), then the same lines as in Claude: where the full-quality file is, and its name in a code
+  block. The preview plays only if the file is inside the folder the chat is attached to.
+- **Approvals:** if Codex asks the client to approve every step, tell them once that "Approve for me" (or the approval
+  menu under the message box) lets it work without asking each time.
+- **Installing and updating:** EditKit is installed with Codex's skill installer from `marcozavalafx/editkit`, paths
+  `skills/editkit codex/editkit-setup codex/editkit-style codex/editkit-edit codex/editkit-rule`. To update: move the
+  installed `editkit` and `editkit-*` folders out of Codex's skills folder (to the Trash/Recycle Bin) and install
+  again with the same paths, then run the setup again. Their style, rules and videos stay in the Studio and aren't
+  touched.
 
 ## What to do when
 

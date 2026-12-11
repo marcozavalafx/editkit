@@ -22,6 +22,12 @@ EK="${EDITKIT_HOME:-$HOME/.editkit}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SKILL="$(dirname "$HERE")"
 ENGINE="$SKILL/engine"
+# Claude and Codex (ChatGPT) each install their own copy of EditKit; each gets its own launcher so setting up one app
+# never points the other app at its copy. They share the tools, the Studio and the style.
+APP=claude
+case "$SKILL" in */.codex/*) APP=codex ;; esac
+if [ -n "$CODEX_HOME" ]; then case "$SKILL" in "$CODEX_HOME"/*) APP=codex ;; esac; fi
+if [ "$APP" = codex ]; then LAUNCHER="ek-codex"; ENGINE_KEY="engine_codex"; else LAUNCHER="ek"; ENGINE_KEY="engine"; fi
 TOOLS="$EK/tools"
 mkdir -p "$EK" "$TOOLS" "$EK/fonts"
 say() { echo "[EditKit] $*"; }
@@ -130,14 +136,20 @@ fi
 if [ -z "$STUDIO" ]; then
   if [ "$(pwd)" != "$HOME" ]; then STUDIO="$(pwd)"; else STUDIO="$HOME/EditKit Studio"; fi
 fi
-"$PY" - "$EK/config.json" "$STUDIO" "$PY" "$ENGINE" "$BUNDLE" "$HF_VERSION" "$FF" "$FFPROBE" "$NODE" "$NPM" "$HFBIN" <<'EOF'
-import json, sys
-p, studio, py, engine, bundle, hfv, ff, ffp, node, npm, hf = sys.argv[1:]
-json.dump({"studio": studio, "python": py, "engine": engine, "ca_bundle": bundle, "hyperframes_version": hfv,
-           "tools": {"ffmpeg": ff, "ffprobe": ffp, "node": node, "npm": npm, "hyperframes": hf}}, open(p, "w"), indent=2)
+"$PY" - "$EK/config.json" "$STUDIO" "$PY" "$ENGINE" "$BUNDLE" "$HF_VERSION" "$FF" "$FFPROBE" "$NODE" "$NPM" "$HFBIN" "$ENGINE_KEY" <<'EOF'
+import json, os, sys
+p, studio, py, engine, bundle, hfv, ff, ffp, node, npm, hf, key = sys.argv[1:]
+old = json.load(open(p)) if os.path.exists(p) else {}
+cfg = {"studio": studio, "python": py, "engine": old.get("engine"), "ca_bundle": bundle, "hyperframes_version": hfv,
+       "tools": {"ffmpeg": ff, "ffprobe": ffp, "node": node, "npm": npm, "hyperframes": hf}}
+if old.get("engine_codex"):
+    cfg["engine_codex"] = old["engine_codex"]   # keep the other app's copy
+cfg[key] = engine
+json.dump(cfg, open(p, "w"), indent=2)
 EOF
-printf '#!/bin/sh\nexec "%s" "%s/ek.py" "$@"\n' "$PY" "$ENGINE" > "$EK/ek"
-chmod +x "$EK/ek"
+printf '#!/bin/sh\nexec "%s" "%s/ek.py" "$@"\n' "$PY" "$ENGINE" > "$EK/$LAUNCHER"
+chmod +x "$EK/$LAUNCHER"
+say "This copy of EditKit is for $APP; its launcher is $LAUNCHER."
 "$PY" "$ENGINE/ek.py" studio "$STUDIO"
-"$PY" "$ENGINE/ek.py" autoupdate
+if [ "$APP" = claude ]; then "$PY" "$ENGINE/ek.py" autoupdate; fi
 "$PY" "$ENGINE/ek.py" doctor

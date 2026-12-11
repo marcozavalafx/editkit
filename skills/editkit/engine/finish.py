@@ -219,10 +219,11 @@ def finish(vdir, note=None):
             missing.add(c["name"])
             continue
         p = os.path.join(ek.brand_dir(), "sounds", s["file"])
-        if p not in files:
-            files[p] = nxt
-            args += ["-i", p]
-            nxt += 1
+        # every cue gets its own input: when several cues shared one input, a copy could play at the wrong time
+        # (a test reel had a whoosh on its last word with no cue there)
+        files[p] = nxt
+        args += ["-i", p]
+        nxt += 1
         lead = 0.0 if c.get("align") == "start" or s.get("align") == "start" else min(float(s.get("hit", 0.0)), 0.35)
         ms = int(round(max(c["t"] - lead + s.get("offset", 0.0), 0) * 1000))
         gain = float(s.get("target_peak_db", style["sfx_peak_db"])) - float(s.get("peak_db", -1.0)) + float(c.get("gain_db", 0))
@@ -233,7 +234,16 @@ def finish(vdir, note=None):
     chains.append(f"{''.join(mix)}amix=inputs={len(mix)}:normalize=0:duration=first,aresample=192000,"
                   f"alimiter=limit={10 ** ((tp - 0.5) / 20):.4f}:attack=1:release=40:level=false,aresample={ek.SR}[a]")
     ek.say(f"mixing version {N}...")
-    ek.ffmpeg(*args, "-filter_complex", ";".join(chains), "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "slow",
+    # mix the sound on its own first, then put it with the picture: with the video in the same graph, ffmpeg could put a
+    # stray sound effect where none was placed; the sound-only mix of the same inputs is clean
+    vch = [c for c in chains if "[v]" in c or "[g]" in c]
+    ach = [c for c in chains if c not in vch]
+    mixwav = ek.work(vdir, "final_mix.wav")
+    ek.ffmpeg(*args, "-filter_complex", ";".join(ach), "-map", "[a]", "-c:a", "pcm_f32le", "-t", f"{float(total):.4f}", mixwav)
+    vin = args[:4] + (args[4:6] if gmov else [])
+    args = vin + ["-i", mixwav]
+    chains = vch
+    ek.ffmpeg(*args, "-filter_complex", ";".join(chains), "-map", "[v]", "-map", f"{len(vin) // 2}:a", "-c:v", "libx264", "-preset", "slow",
               "-crf", "17", "-profile:v", "high", "-pix_fmt", "yuv420p", "-r", ek.fps_str(F),
               "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
               "-c:a", "aac", "-b:a", "320k", "-t", f"{float(total):.4f}", "-movflags", "+faststart", master)

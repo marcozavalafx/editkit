@@ -7,6 +7,9 @@ EditKit picks your last good take of every line, cuts with zero silence between 
 captions, graphics, sound effects and music, and gives you a full-quality video plus a preview you can watch on your
 phone.
 
+**Using ChatGPT instead of Claude?** EditKit also works in Codex, inside the ChatGPT desktop app. See
+"Using ChatGPT (Codex)" at the end.
+
 ## What you need
 
 - A Mac or Windows computer with about 10 GB free
@@ -115,3 +118,28 @@ one version), and two free fonts (Anton, Inter: SIL Open Font License), all insi
 Sound effects come from Pixabay (free, no credit needed) unless you use your own: a sound library you subscribe to
 (Epidemic Sound, Artlist...) works through its Claude connector when you have one. Music is yours: only tracks you
 have the right to use.
+
+## Using ChatGPT (Codex)
+
+EditKit works the same way in Codex, inside the ChatGPT desktop app (a Plus or Pro plan). Before you start: add the
+official ChatGPT extension to Chrome and turn it on in the ChatGPT app (Settings → Computer Use → Google Chrome), so
+EditKit can use your browser in its own tabs without taking over your screen. If your scripts are in Notion, connect
+Notion in the ChatGPT app too.
+
+Then make a folder for your videos, start a Codex chat attached to it, and send:
+
+```
+Install EditKit with your skill installer from the GitHub repo marcozavalafx/editkit, paths skills/editkit codex/editkit-setup codex/editkit-style codex/editkit-edit codex/editkit-rule.
+```
+
+Start a new chat in the same folder and type `$editkit-setup`. After that: `$editkit-style` to build your style,
+`$editkit-edit` with your footage, `$editkit-rule` to save a rule. If ChatGPT asks to approve every step, click
+**Approve for me**.
+
+**Updating in Codex:** send this in a Codex chat, then run `$editkit-setup` in a new chat:
+
+```
+Update EditKit: move the editkit, editkit-setup, editkit-style, editkit-edit and editkit-rule folders from your skills folder to the Recycle Bin (Trash on Mac), then install them again from marcozavalafx/editkit with the same paths.
+```
+
+Your style, rules and videos stay in your folder and aren't touched.
